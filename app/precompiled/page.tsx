@@ -4,8 +4,8 @@ import { MDXRemote } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 import { components } from "@/components/mdx";
-import * as IntroductionModule from "@/content/first/partials/Introduction.mdx";
-import * as DisclaimerModule from "@/content/first/partials/Disclaimer.mdx";
+import * as IntroductionModule from "@/content/precompiled/partials/Introduction.mdx";
+import * as DisclaimerModule from "@/content/precompiled/partials/Disclaimer.mdx";
 
 const modules = {
   "https://example.com/content/partials/Introduction.mdx": IntroductionModule,
@@ -15,7 +15,10 @@ const modules = {
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const source = await readFile(join(process.cwd(), "content/first/articles/article-1.mdx"), "utf8");
+  const source = await readFile(
+    join(process.cwd(), "content/precompiled/articles/article-1.mdx"),
+    "utf8",
+  );
   return (
     <>
       <p className="kicker">First way · precompiled MDX</p>

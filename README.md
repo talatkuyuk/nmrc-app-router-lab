@@ -26,14 +26,14 @@ Playwright runs against a production build, with and without JavaScript, on port
 
 ## Routes
 
-| Route | Registry values | Preparation |
-| --- | --- | --- |
-| `/precompiled` | Two imported MDX namespaces | `@next/mdx` compiles the partials; its bundler resolves `Note.mdx`. |
-| `/raw` | Three raw MDX strings | NMRC prepares the reachable dependency graph and inherits scope/components. |
-| `/evaluated` | Three complete `result.mod` namespaces | Explicit evaluation in dependency order, `Note.mdx` first. |
-| `/checks` | Mixed values and standalone evaluation | Additional assertions described below. |
+| Route          | Registry values                        | Preparation                                                                 |
+| -------------- | -------------------------------------- | --------------------------------------------------------------------------- |
+| `/precompiled` | Two imported MDX namespaces            | `@next/mdx` compiles the partials; its bundler resolves `Note.mdx`.         |
+| `/raw`         | Three raw MDX strings                  | NMRC prepares the reachable dependency graph and inherits scope/components. |
+| `/evaluated`   | Three complete `result.mod` namespaces | Explicit evaluation in dependency order, `Note.mdx` first.                  |
+| `/checks`      | Mixed values and standalone evaluation | Additional assertions described below.                                      |
 
-The first method uses `content/first/`, the other two use `content/runtime/`. The latter share byte-identical source files. All methods use the tutorial's same logical URL keys, independent of filesystem paths. Options are inline at each call site. There is no component wrapper, prop forwarding in the raw/evaluated approaches, or registry reconstruction of an evaluated namespace.
+The first method uses `content/precompiled/`, the other two use `content/runtime/`. The latter share byte-identical source files. All methods use the tutorial's same logical URL keys, independent of filesystem paths. Options are inline at each call site. There is no component wrapper, prop forwarding in the raw/evaluated approaches, or registry reconstruction of an evaluated namespace.
 
 The first way deliberately uses `**Please note:** {props.text}` in `Note.mdx`: its callers pass `text` as a prop. The current tutorial copy uses `{notice}` in this precompiled file, which has no runtime scope injection and would be an unbound identifier. Correct the tutorial's first-way Note to match this fixture. Raw and evaluated Note retain `**Please note:** {notice}`. The first introduction intentionally uses its local `note` declaration, so the expected note texts differ between the first and other methods.
 

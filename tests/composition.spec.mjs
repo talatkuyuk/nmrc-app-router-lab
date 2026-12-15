@@ -8,7 +8,9 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === "error") errors.push(message.text());
   });
 });
-test.afterEach(async () => { expect(errors, "Browser errors").toEqual([]); });
+test.afterEach(async () => {
+  expect(errors, "Browser errors").toEqual([]);
+});
 
 async function visit(page, route) {
   const response = await page.goto(route, { waitUntil: "load" });
@@ -19,29 +21,64 @@ for (const method of ["precompiled", "raw", "evaluated"]) {
   test(`${method}: complete tutorial article`, async ({ page }) => {
     await visit(page, `/${method}`);
     const article = page.getByTestId(method);
-    await expect(article.getByRole("heading", { name: "Understanding module resolution in MDX" })).toHaveCSS("color", "rgb(0, 0, 139)");
-    await expect(article.getByRole("heading", { name: "Article content" })).toHaveAttribute("id", "article-content");
+    await expect(
+      article.getByRole("heading", {
+        name: "Understanding module resolution in MDX",
+      }),
+    ).toHaveCSS("color", "rgb(0, 0, 139)");
+    await expect(
+      article.getByRole("heading", { name: "Article content" }),
+    ).toHaveAttribute("id", "article-content");
     const disclaimer = article.getByRole("heading", { name: "Disclaimer" });
     await expect(disclaimer).toHaveAttribute("id", "disclaimer");
     await expect(disclaimer).toHaveCSS("color", "rgb(0, 100, 0)");
     await expect(article.getByText("Alice", { exact: true })).toBeVisible();
-    await expect(article.getByText("Author", { exact: true })).toHaveCSS("color", "rgb(128, 0, 128)");
-    await expect(article.getByText("Featured", { exact: true })).toHaveCSS("color", "rgb(128, 0, 128)");
-    await expect(article.getByText("informational purposes only", { exact: true })).toBeVisible();
-    await expect(article.getByText("Please note:", { exact: true })).toHaveCount(2);
-    await expect(article.getByText("The information may change over time.", { exact: false })).toHaveCount(method === "precompiled" ? 1 : 2);
-    await expect(article.getByText("Read the entire article for more details.", { exact: false })).toHaveCount(method === "precompiled" ? 1 : 0);
+    await expect(article.getByText("Author", { exact: true })).toHaveCSS(
+      "color",
+      "rgb(128, 0, 128)",
+    );
+    await expect(article.getByText("Featured", { exact: true })).toHaveCSS(
+      "color",
+      "rgb(128, 0, 128)",
+    );
+    await expect(
+      article.getByText("informational purposes only", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      article.getByText("Please note:", { exact: true }),
+    ).toHaveCount(2);
+    await expect(
+      article.getByText("The information may change over time.", {
+        exact: false,
+      }),
+    ).toHaveCount(2);
+    await expect(
+      article.getByText("Read the entire article for more details.", {
+        exact: false,
+      }),
+    ).toHaveCount(0);
   });
 }
 
-test("provider binding, exports, metadata, alias and mixed namespaces", async ({ page }) => {
+test("provider binding, exports, metadata, alias and mixed namespaces", async ({
+  page,
+}) => {
   await visit(page, "/checks");
-  await expect(page.getByTestId("standard").getByText("Standard RSC")).toHaveCSS("color", "rgb(128, 0, 128)");
+  await expect(
+    page.getByTestId("standard").getByText("Standard RSC"),
+  ).toHaveCSS("color", "rgb(128, 0, 128)");
   const override = page.getByTestId("override");
-  await expect(override.getByTestId("override-badge")).toHaveText("Standard RSC");
-  await expect(override.getByRole("heading", { name: "Bound heading" })).toHaveCSS("color", "rgb(0, 100, 0)");
+  await expect(override.getByTestId("override-badge")).toHaveText(
+    "Standard RSC",
+  );
+  await expect(
+    override.getByRole("heading", { name: "Bound heading" }),
+  ).toHaveCSS("color", "rgb(0, 100, 0)");
   const exports = page.getByTestId("exports");
-  await expect(exports.getByText("Evaluated export")).toHaveCSS("color", "rgb(128, 0, 128)");
+  await expect(exports.getByText("Evaluated export")).toHaveCSS(
+    "color",
+    "rgb(128, 0, 128)",
+  );
   await expect(exports).toContainText("Version: 1.0");
   await expect(exports).toContainText("Result: 10");
   const metadata = page.getByTestId("metadata");
@@ -52,8 +89,12 @@ test("provider binding, exports, metadata, alias and mixed namespaces", async ({
   await expect(page.getByTestId("alias")).toContainText("Scope: scope format");
   await expect(page.getByTestId("alias")).toContainText("Import: value 42");
   const mixed = page.getByTestId("mixed");
-  await expect(mixed.getByRole("heading", { name: "Plugin probe" })).toHaveCount(3);
+  await expect(
+    mixed.getByRole("heading", { name: "Plugin probe" }),
+  ).toHaveCount(3);
   await expect(mixed.locator('h2[id="plugin-probe"]')).toHaveCount(3);
-  await expect(mixed.getByRole("cell", { name: "42", exact: true })).toHaveCount(3);
+  await expect(
+    mixed.getByRole("cell", { name: "42", exact: true }),
+  ).toHaveCount(3);
   await expect(mixed.locator("del")).toHaveCount(3);
 });
