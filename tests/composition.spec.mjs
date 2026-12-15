@@ -17,7 +17,7 @@ async function visit(page, route) {
   expect(response?.status()).toBe(200);
 }
 
-for (const method of ["precompiled", "raw", "evaluated"]) {
+for (const method of ["precompiled", "raw", "raw-glob", "evaluated"]) {
   test(`${method}: complete tutorial article`, async ({ page }) => {
     await visit(page, `/${method}`);
     const article = page.getByTestId(method);

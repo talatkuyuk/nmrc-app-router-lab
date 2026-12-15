@@ -11,14 +11,42 @@ const rscDirectory = fileURLToPath(
   new URL("./content/precompiled/partials/", import.meta.url),
 );
 
+const rawDirectory = fileURLToPath(
+  new URL("./content/runtime/partials/", import.meta.url),
+);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingRoot: root,
-  turbopack: { root },
+
+  turbopack: {
+    root,
+    rules: {
+      "*.mdx": {
+        condition: { query: "?raw" },
+        type: "text",
+      },
+    },
+  },
 
   ...(webpackMode
     ? {
-        webpack(config, { isServer }) {
+        webpack(config, { isServer, webpack }) {
+          config.module.rules.push({
+            test: /\.mdx$/,
+            include: rawDirectory,
+            type: "asset/source",
+          });
+
+          config.plugins.push(
+            new webpack.NormalModuleReplacementPlugin(
+              /[/\\]app[/\\]raw-glob[/\\]partials\.ts$/,
+              fileURLToPath(
+                new URL("./app/raw-glob/partials.webpack.ts", import.meta.url),
+              ),
+            ),
+          );
+
           if (isServer) {
             config.module.rules.push({
               test: /\.mdx$/,
@@ -26,14 +54,15 @@ const nextConfig = {
               resolve: { conditionNames: ["react-server", "..."] },
             });
           }
+
           return config;
         },
       }
     : {}),
 };
 
-// Only the first method imports MDX through the bundler. The others use readFile.
 export default createMDX({
+  extension: /content[/\\]precompiled[/\\].*\.mdx$/,
   options: {
     remarkPlugins: webpackMode ? [remarkGfm] : ["remark-gfm"],
     rehypePlugins: webpackMode ? [rehypeSlug] : ["rehype-slug"],
