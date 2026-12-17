@@ -4,7 +4,7 @@ import { MDXRemote } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
-import { modules } from "./partials";
+import { sources } from "./partials";
 import { components } from "@/components/mdx";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,8 @@ export default async function Page() {
           source={source}
           components={components}
           options={{
-            modules,
+            enableSourceComposition: true,
+            sources,
             parseFrontmatter: true,
             scope: {
               author: "Alice",

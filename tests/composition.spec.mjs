@@ -60,7 +60,7 @@ for (const method of ["precompiled", "raw", "raw-glob", "evaluated"]) {
   });
 }
 
-test("provider binding, exports, metadata, alias and mixed namespaces", async ({
+test("provider binding, exports, metadata, alias, flag guard, composed AST and mixed registries", async ({
   page,
 }) => {
   await visit(page, "/checks");
@@ -88,6 +88,16 @@ test("provider binding, exports, metadata, alias and mixed namespaces", async ({
   await expect(metadata).toContainText("Unselected metadata: undefined");
   await expect(page.getByTestId("alias")).toContainText("Scope: scope format");
   await expect(page.getByTestId("alias")).toContainText("Import: value 42");
+  await expect(page.getByTestId("guard")).toContainText(
+    'Guard: [module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
+  );
+  const composed = page.getByTestId("composed");
+  await expect(
+    composed.getByRole("heading", { name: "Leaf heading", level: 3 }),
+  ).toBeVisible();
+  await expect(composed).toContainText(
+    "Composed headings: root:Root heading | Child.mdx:Child heading | Leaf.mdx:Leaf heading",
+  );
   const mixed = page.getByTestId("mixed");
   await expect(
     mixed.getByRole("heading", { name: "Plugin probe" }),

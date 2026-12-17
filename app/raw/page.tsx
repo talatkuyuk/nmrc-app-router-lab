@@ -14,7 +14,7 @@ export default async function Page() {
     ),
   );
 
-  const modules = {
+  const sources = {
     "https://example.com/content/partials/Introduction.mdx": introductionSource,
     "https://example.com/content/partials/Disclaimer.mdx": disclaimerSource,
     "https://example.com/content/partials/Note.mdx": noteSource,
@@ -27,7 +27,8 @@ export default async function Page() {
           source={source}
           components={components}
           options={{
-            modules,
+            enableSourceComposition: true,
+            sources,
             parseFrontmatter: true,
             scope: {
               author: "Alice",

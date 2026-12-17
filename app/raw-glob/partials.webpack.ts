@@ -20,7 +20,7 @@ const partials = import.meta.webpackContext("../../content/runtime/partials", {
   mode: "sync",
 });
 
-export const modules = Object.fromEntries(
+export const sources = Object.fromEntries(
   partials.keys().map((path) => {
     const source = partials(path);
 

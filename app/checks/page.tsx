@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
+import {
+  evaluate,
+  getNodeDocumentId,
+  MDXRemote,
+  operateOnlyInComposedAst,
+} from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 import * as PluginProbe from "@/content/precompiled/partials/PluginProbe.mdx";
@@ -24,6 +29,28 @@ function remarkDocumentMetadata() {
   };
 }
 
+type MdastNode = { type: string; value?: string; children?: MdastNode[] };
+
+function textOf(node: MdastNode): string {
+  return node.value ?? (node.children ?? []).map(textOf).join("");
+}
+
+// Runs only on the composed mdast: lists every heading with its source document.
+function remarkCollectComposedHeadings() {
+  return (tree: MdastNode, file: { data: Record<string, unknown> }) => {
+    const headings: string[] = [];
+    const walk = (node: MdastNode) => {
+      if (node.type === "heading") {
+        const id = getNodeDocumentId(node);
+        headings.push(`${id ? id.split("/").pop() : "root"}:${textOf(node)}`);
+      }
+      node.children?.forEach(walk);
+    };
+    walk(tree);
+    file.data.composedHeadings = headings;
+  };
+}
+
 export default async function Page() {
   const standard = await evaluate({
     source: "<Badge>Standard RSC</Badge>\n\n## Bound heading",
@@ -40,6 +67,7 @@ export function calculate(n) { return n * 2; }
 <Badge>Evaluated export</Badge>`,
     components,
     options: {
+      enableModuleResolution: true,
       modules: {},
       mdxOptions: {
         baseUrl: "https://example.com/content/partials/Exports.mdx",
@@ -58,7 +86,8 @@ export function calculate(n) { return n * 2; }
 <Child />`,
     components,
     options: {
-      modules: {
+      enableSourceComposition: true,
+      sources: {
         "https://example.com/content/partials/Metadata.mdx": `---
 title: Child frontmatter
 ---
@@ -87,6 +116,41 @@ Unselected metadata: {typeof notSelected}`,
   });
   if (metadata.error) throw metadata.error;
 
+  // Feature flags are opt-in: a registry without its flag is a configuration error.
+  const guard = await evaluate({
+    source: "Unreachable",
+    options: { modules: {} },
+  });
+
+  const composed = await evaluate({
+    source: `import Child from "./Child.mdx";
+
+# Root heading
+
+<Child />
+
+Composed headings: {composedHeadings.join(" | ")}`,
+    components,
+    options: {
+      enableSourceComposition: true,
+      enableComposedAst: true,
+      sources: {
+        "https://example.com/content/cast/Child.mdx": `import Leaf from "./Leaf.mdx";
+
+## Child heading
+
+<Leaf />`,
+        "https://example.com/content/cast/Leaf.mdx": "### Leaf heading",
+      },
+      vfileDataIntoScope: "composedHeadings",
+      mdxOptions: {
+        baseUrl: "https://example.com/content/cast/root.mdx",
+        remarkPlugins: [operateOnlyInComposedAst(remarkCollectComposedHeadings)],
+      },
+    },
+  });
+  if (composed.error) throw composed.error;
+
   const probeSource = await readFile(
     join(process.cwd(), "content/precompiled/partials/PluginProbe.mdx"),
     "utf8",
@@ -95,6 +159,7 @@ Unselected metadata: {typeof notSelected}`,
     source: probeSource,
     components,
     options: {
+      enableModuleResolution: true,
       modules: {},
       mdxOptions: { remarkPlugins: [remarkGfm], rehypePlugins: [rehypeSlug] },
     },
@@ -120,6 +185,7 @@ Version: {version}
 
 Result: {calculate(5)}`}
           options={{
+            enableModuleResolution: true,
             modules: {
               "https://example.com/content/partials/Exports.mdx": evaluated.mod,
             },
@@ -141,6 +207,7 @@ Scope: {format}
 
 Import: {formatDate(42)}`}
           options={{
+            enableModuleResolution: true,
             modules: {
               "example-format": { format: (n: number) => `value ${n}` },
             },
@@ -148,6 +215,12 @@ Import: {formatDate(42)}`}
             scope: { format: "scope format" },
           }}
         />
+      </section>
+      <section className="panel" data-testid="guard">
+        <p>Guard: {guard.error?.message ?? "no error"}</p>
+      </section>
+      <section className="panel" data-testid="composed">
+        {composed.content}
       </section>
       <section className="panel" data-testid="mixed">
         <MDXRemote
@@ -162,10 +235,14 @@ import Evaluated from "./Evaluated.mdx";
 <Evaluated />`}
           components={components}
           options={{
+            enableModuleResolution: true,
+            enableSourceComposition: true,
             modules: {
               "https://example.com/content/Precompiled.mdx": PluginProbe,
-              "https://example.com/content/Raw.mdx": probeSource,
               "https://example.com/content/Evaluated.mdx": probe.mod,
+            },
+            sources: {
+              "https://example.com/content/Raw.mdx": probeSource,
             },
             nativeModuleImportFallback: false,
             mdxOptions: {

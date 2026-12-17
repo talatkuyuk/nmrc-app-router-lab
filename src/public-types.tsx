@@ -1,7 +1,8 @@
 import type { MDXComponents, MDXContent, MDXProps, MDXModule, HydrateProps, HydrateResult, MDXClientProps } from "next-mdx-remote-client";
 import type { MDXComponents as CSRComponents, SerializeResult } from "next-mdx-remote-client/csr";
 import type { SerializeProps, SerializeOptions } from "next-mdx-remote-client/serialize";
-import type { MDXComponents as RSCComponents, MDXRemoteProps, EvaluateResult, ModuleNamespace, Modules } from "next-mdx-remote-client/rsc";
+import type { MDXComponents as RSCComponents, MDXRemoteProps, EvaluateOptions, EvaluateResult, ModuleNamespace, Modules, Sources } from "next-mdx-remote-client/rsc";
+import { getNodeDocumentId, operateInComposedAst, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
 import { getFrontmatter } from "next-mdx-remote-client/utils";
 
 export const components: MDXComponents = { motion: { p: () => <p>Hello world</p> } };
@@ -19,3 +20,16 @@ export function register(result: EvaluateResult): Modules {
   modules["https://example.com/partial.mdx"] = result.mod;
   return modules;
 }
+export const sources: Sources = { "https://example.com/partial.mdx": "# Partial" };
+const noopTransformer = () => (_tree: { type: "root" }) => {};
+export const evaluateOptions: EvaluateOptions = {
+  enableModuleResolution: true,
+  modules: {},
+  enableSourceComposition: true,
+  sources,
+  enableComposedAst: true,
+  mdxOptions: {
+    remarkPlugins: [operateInComposedAst(noopTransformer), operateOnlyInComposedAst(noopTransformer)],
+  },
+};
+export const documentId: string | undefined = getNodeDocumentId({ type: "root" });

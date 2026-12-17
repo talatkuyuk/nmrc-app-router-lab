@@ -20,6 +20,7 @@ export default async function Page() {
       source,
       components,
       options: {
+        enableModuleResolution: true,
         modules,
         parseFrontmatter: true,
         scope: {
@@ -47,6 +48,7 @@ export default async function Page() {
           source={source}
           components={components}
           options={{
+            enableModuleResolution: true,
             modules,
             parseFrontmatter: true,
             scope: {

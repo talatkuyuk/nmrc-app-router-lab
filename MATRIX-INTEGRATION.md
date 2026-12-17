@@ -10,7 +10,7 @@ The app can be validated independently without modifying the original 12 consume
   "kind": "app",
   "react": 19,
   "next": 16,
-  "routes": ["/precompiled", "/raw", "/evaluated", "/checks"],
+  "routes": ["/precompiled", "/raw", "/raw-glob", "/evaluated", "/checks"],
   "reactVersion": "19.3.1",
   "suite": "module-resolution"
 }

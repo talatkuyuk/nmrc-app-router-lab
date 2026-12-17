@@ -7,7 +7,7 @@ const partials = import.meta.glob<string>(
   },
 );
 
-export const modules = Object.fromEntries(
+export const sources = Object.fromEntries(
   Object.entries(partials).map(([path, source]) => [
     new URL(
       path.slice("../../content/runtime/partials/".length),
