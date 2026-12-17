@@ -38,13 +38,15 @@ Since beta.5 every RSC composition feature is opt-in, and a registry supplied wi
 
 | Route          | Flags     | Registry values                        | Preparation                                                                 |
 | -------------- | --------- | -------------------------------------- | --------------------------------------------------------------------------- |
-| `/precompiled` | MRF       | Two imported MDX namespaces            | `@next/mdx` compiles the partials; its bundler resolves `Note.mdx`.         |
-| `/raw`         | SCF       | Three raw MDX strings in `sources`     | NMRC prepares the reachable dependency graph and inherits scope/components. |
-| `/raw-glob`    | SCF       | Bundler-discovered raw strings         | Same as `/raw`, but `sources` is built by `import.meta.glob` / `webpackContext`. |
-| `/evaluated`   | MRF       | Three complete `result.mod` namespaces | Explicit evaluation in dependency order, `Note.mdx` first.                  |
+| `/precompiled` | MRF       | Two imported MDX namespaces            | `@next/mdx` compiles the partials; its bundler resolves `Note.mdx` and `date-fns`. |
+| `/raw`         | SCF + MRF | Three raw MDX strings in `sources`; `date-fns` in `modules` | NMRC prepares the reachable dependency graph and inherits scope/components. |
+| `/raw-glob`    | SCF + MRF | Bundler-discovered raw strings; `date-fns` in `modules` | Same as `/raw`, but `sources` is built by `import.meta.glob` / `webpackContext`. |
+| `/evaluated`   | MRF       | `date-fns` plus three complete `result.mod` namespaces | Explicit evaluation in dependency order, `Note.mdx` first.                  |
 | `/checks`      | mixed     | Mixed values and standalone evaluation | Additional assertions described below.                                      |
 
 The first method uses `content/precompiled/`, the others use `content/runtime/`. The runtime methods share byte-identical source files. All methods use the tutorial's same logical URL keys, independent of filesystem paths. Options are inline at each call site. There is no component wrapper, prop forwarding in the raw/evaluated approaches, or registry reconstruction of an evaluated namespace.
+
+Both `Introduction.mdx` partials also import `format` from the `date-fns` package and render a fixed date (`Published on January 15th, 2026.`), so every method resolves a package import inside a nested child, not only MDX imports. The precompiled partial is bundled by `@next/mdx`; the runtime methods register only `{ format }` under the exact `"date-fns"` specifier with `nativeModuleImportFallback: false`, so a missing registration fails instead of silently using Node's native import.
 
 The first way deliberately uses `**Please note:** {props.text}` in `Note.mdx`: its callers pass `text` as a prop, because precompiled MDX has no runtime scope injection. Raw and evaluated Note retain `**Please note:** {notice}`. The first introduction passes its local `note` export to `Note`; its text currently equals the scope `notice`, so the browser test does not distinguish the two sources.
 

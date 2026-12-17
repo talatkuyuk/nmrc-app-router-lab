@@ -33,6 +33,9 @@ for (const method of ["precompiled", "raw", "raw-glob", "evaluated"]) {
     await expect(disclaimer).toHaveAttribute("id", "disclaimer");
     await expect(disclaimer).toHaveCSS("color", "rgb(0, 100, 0)");
     await expect(article.getByText("Alice", { exact: true })).toBeVisible();
+    await expect(
+      article.getByText("Published on January 15th, 2026.", { exact: true }),
+    ).toBeVisible();
     await expect(article.getByText("Author", { exact: true })).toHaveCSS(
       "color",
       "rgb(128, 0, 128)",

@@ -1,7 +1,10 @@
 import Note from "./Note.mdx";
+import { format } from "date-fns";
 
 export const note = "The information may change over time.";
 
 Written by **{props.author}** and badged with <Badge>Author</Badge>.
+
+Published on {format(new Date(2026, 0, 15), "PPP")}.
 
 <Note text={note} />

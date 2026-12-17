@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
+import { format } from "date-fns";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 import { components } from "@/components/mdx";
@@ -29,6 +30,9 @@ export default async function Page() {
           options={{
             enableSourceComposition: true,
             sources,
+            enableModuleResolution: true,
+            modules: { "date-fns": { format } },
+            nativeModuleImportFallback: false,
             parseFrontmatter: true,
             scope: {
               author: "Alice",
