@@ -1,8 +1,8 @@
 import type { MDXComponents, MDXContent, MDXProps, MDXModule, HydrateProps, HydrateResult, MDXClientProps } from "next-mdx-remote-client";
 import type { MDXComponents as CSRComponents, SerializeResult } from "next-mdx-remote-client/csr";
 import type { SerializeProps, SerializeOptions } from "next-mdx-remote-client/serialize";
-import type { MDXComponents as RSCComponents, MDXRemoteProps, EvaluateOptions, EvaluateResult, ModuleNamespace, Modules, Sources } from "next-mdx-remote-client/rsc";
-import { getNodeDocumentId, operateInComposedAst, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import type { MDXComponents as RSCComponents, MDXRemoteProps, EvaluateOptions, EvaluateResult, ModuleNamespace, Modules, Sources, SourceZone } from "next-mdx-remote-client/rsc";
+import { getNodeDocumentId, getSourceZone, operateInComposedAst, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
 import { getFrontmatter } from "next-mdx-remote-client/utils";
 
 export const components: MDXComponents = { motion: { p: () => <p>Hello world</p> } };
@@ -33,3 +33,10 @@ export const evaluateOptions: EvaluateOptions = {
   },
 };
 export const documentId: string | undefined = getNodeDocumentId({ type: "root" });
+export const instanceOptions: EvaluateOptions = {
+  enableSourceInstanceComposition: true,
+  sources,
+  enableComposedAst: true,
+};
+export const zone: SourceZone | undefined = getSourceZone({ type: "root" });
+export const parentOccurrence: string | undefined = zone?.parent?.occurrenceId;

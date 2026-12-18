@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import rehypeFlexibleSlug from "rehype-flexible-slug";
 import rehypeFlexibleToc from "rehype-flexible-toc";
 
-import { sources } from "./partials";
+import { sources } from "@/lib/raw-partials";
 import { components } from "@/components/mdx";
 import { readToc, Toc } from "@/components/toc";
 import { getPrefix } from "@/lib/document-prefix";

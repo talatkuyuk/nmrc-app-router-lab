@@ -40,9 +40,9 @@ const nextConfig = {
 
           config.plugins.push(
             new webpack.NormalModuleReplacementPlugin(
-              /[/\\]app[/\\]scf-raw-glob[/\\]partials\.ts$/,
+              /[/\\]lib[/\\]raw-partials\.ts$/,
               fileURLToPath(
-                new URL("./app/scf-raw-glob/partials.webpack.ts", import.meta.url),
+                new URL("./lib/raw-partials.webpack.ts", import.meta.url),
               ),
             ),
           );

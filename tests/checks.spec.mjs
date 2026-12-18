@@ -43,7 +43,7 @@ const GROUPS = {
       `[source composition in mdx] The specifier "${CHECKS_BASE}Same.mdx" cannot be defined in both "modules" and "sources".`,
     ],
     "guard-sources": [
-      '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+      '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
     ],
     mixed: ["Plugin probe", "MDX", "42", "Old value"],
   },
@@ -56,7 +56,7 @@ const GROUPS = {
     "cast-only": ["Root", "Child", "Composed heading total: 2"],
     "composed-hast": ["Composed HAST ids: root, child-child"],
     "guard-cast": [
-      '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled.',
+      '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
     ],
   },
   csr: {

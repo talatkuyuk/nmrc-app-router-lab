@@ -169,7 +169,7 @@ Composed HAST ids: {headingIds.join(", ")}`,
       title="CAST · Composed AST"
       description={
         <>
-          <code>enableComposedAst: true</code> (requires SCF). Wrapped plugins
+          <code>enableComposedAst: true</code> (requires SCF or SICF). Wrapped plugins
           run on a static tree where raw sources are expanded in place.
         </>
       }
@@ -215,11 +215,11 @@ Composed HAST ids: {headingIds.join(", ")}`,
       </Check>
       <Check
         id="guard-cast"
-        title="enableComposedAst without SCF is a configuration error"
+        title="enableComposedAst without SCF or SICF is a configuration error"
         tests="CAST needs raw sources to compose, so it cannot be enabled on its own."
         setup={<code>{"{ enableComposedAst: true }"}</code>}
         expected={[
-          '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled.',
+          '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
         ]}
       >
         <Outcome result={guard} />

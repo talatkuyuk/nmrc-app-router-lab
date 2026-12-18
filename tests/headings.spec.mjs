@@ -37,7 +37,26 @@ test("a duplicated ID marks only its first heading as the target", async ({ page
   expect(await pseudo(notes.nth(1), "::before", "content")).toBe("none");
 });
 
-for (const route of ["mrf-with-loader", "mrf-evaluated-module", "scf-raw", "scf-raw-glob"]) {
+for (const route of ["sicf-raw", "sicf-raw-glob"]) {
+  test(`${route}: the second Note link marks only the second Note heading`, async ({ page }) => {
+    await visit(page, `/${route}`);
+    await page.getByTestId("toc").getByRole("link", { name: "Heading For Note" }).nth(1).click();
+
+    await expect(page).toHaveURL(/#note-1-heading-for-note$/);
+    const notes = page.getByTestId(route).getByRole("heading", { name: "Heading For Note" });
+    expect(await pseudo(notes.nth(0), "::before", "content")).toBe("none");
+    expect(await pseudo(notes.nth(1), "::before", "content")).toBe('"👉"');
+  });
+}
+
+for (const route of [
+  "mrf-with-loader",
+  "mrf-evaluated-module",
+  "scf-raw",
+  "scf-raw-glob",
+  "sicf-raw",
+  "sicf-raw-glob",
+]) {
   test(`${route}: hovering a heading shows its #id in a tooltip`, async ({ page }) => {
     await visit(page, `/${route}`);
     const article = page.getByTestId(route);

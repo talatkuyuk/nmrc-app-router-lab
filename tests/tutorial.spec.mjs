@@ -1,18 +1,34 @@
 import { test, expect, visit } from "./fixtures.mjs";
 
-// Heading IDs differ by method: with SCF + CAST, raw partial headings get a
-// document prefix from rehype-flexible-slug; without it they do not.
+// Heading IDs differ by method. Without a composition feature they are not
+// prefixed. SCF + CAST prefixes them with the source document, so both Note.mdx
+// occurrences share one ID. SICF prefixes them with the source occurrence
+// (Composition Zone), so the two Note headings get different IDs.
+const UNPREFIXED = {
+  introduction: "introduction",
+  disclaimer: "disclaimer",
+  notes: ["heading-for-note", "heading-for-note"],
+};
+const BY_DOCUMENT = {
+  introduction: "introduction-introduction",
+  disclaimer: "disclaimer-disclaimer",
+  notes: ["note-heading-for-note", "note-heading-for-note"],
+};
+const BY_OCCURRENCE = {
+  introduction: "introduction-introduction",
+  disclaimer: "disclaimer-disclaimer",
+  notes: ["note-heading-for-note", "note-1-heading-for-note"],
+};
 const ROUTES = [
-  { route: "mrf-with-loader", prefix: { Introduction: "", Disclaimer: "", Note: "" } },
-  { route: "mrf-evaluated-module", prefix: { Introduction: "", Disclaimer: "", Note: "" } },
-  { route: "scf-raw", prefix: { Introduction: "introduction-", Disclaimer: "disclaimer-", Note: "note-" } },
-  { route: "scf-raw-glob", prefix: { Introduction: "introduction-", Disclaimer: "disclaimer-", Note: "note-" } },
+  { route: "mrf-with-loader", ids: UNPREFIXED },
+  { route: "mrf-evaluated-module", ids: UNPREFIXED },
+  { route: "scf-raw", ids: BY_DOCUMENT },
+  { route: "scf-raw-glob", ids: BY_DOCUMENT },
+  { route: "sicf-raw", ids: BY_OCCURRENCE },
+  { route: "sicf-raw-glob", ids: BY_OCCURRENCE },
 ];
 
-for (const { route, prefix } of ROUTES) {
-  const introductionId = `${prefix.Introduction}introduction`;
-  const disclaimerId = `${prefix.Disclaimer}disclaimer`;
-  const noteId = `${prefix.Note}heading-for-note`;
+for (const { route, ids } of ROUTES) {
 
   test(`${route}: renders the complete tutorial article`, async ({ page }) => {
     await visit(page, `/${route}`);
@@ -26,18 +42,18 @@ for (const { route, prefix } of ROUTES) {
     ).toHaveAttribute("id", "article-content");
 
     const introduction = article.getByRole("heading", { name: "Introduction", level: 2 });
-    await expect(introduction).toHaveAttribute("id", introductionId);
+    await expect(introduction).toHaveAttribute("id", ids.introduction);
     await expect(introduction).toHaveCSS("color", "rgb(0, 100, 0)");
 
     const disclaimer = article.getByRole("heading", { name: "Disclaimer" });
-    await expect(disclaimer).toHaveAttribute("id", disclaimerId);
+    await expect(disclaimer).toHaveAttribute("id", ids.disclaimer);
     await expect(disclaimer).toHaveCSS("color", "rgb(0, 100, 0)");
 
-    // Note.mdx is imported by both partials, so it renders twice with one ID.
+    // Note.mdx is imported by both partials, so it renders twice.
     const noteHeadings = article.getByRole("heading", { name: "Heading For Note", level: 3 });
     await expect(noteHeadings).toHaveCount(2);
-    for (const heading of await noteHeadings.all()) {
-      await expect(heading).toHaveAttribute("id", noteId);
+    for (const [index, id] of ids.notes.entries()) {
+      await expect(noteHeadings.nth(index)).toHaveAttribute("id", id);
     }
 
     await expect(article.getByText("Alice", { exact: true })).toBeVisible();

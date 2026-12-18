@@ -1,5 +1,5 @@
 const partials = import.meta.glob<string>(
-  "../../content/runtime/partials/**/*.mdx",
+  "../content/runtime/partials/**/*.mdx",
   {
     eager: true,
     import: "default",
@@ -10,7 +10,7 @@ const partials = import.meta.glob<string>(
 export const sources = Object.fromEntries(
   Object.entries(partials).map(([path, source]) => [
     new URL(
-      path.slice("../../content/runtime/partials/".length),
+      path.slice("../content/runtime/partials/".length),
       "https://example.com/content/partials/",
     ).href,
     source,

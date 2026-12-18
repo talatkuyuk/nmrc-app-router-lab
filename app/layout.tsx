@@ -16,6 +16,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/mrf-evaluated-module">2. MRF evaluated module</Link>
             <Link href="/scf-raw">3. SCF raw</Link>
             <Link href="/scf-raw-glob">3B. SCF raw glob</Link>
+            <Link href="/sicf-raw">4. SICF raw</Link>
+            <Link href="/sicf-raw-glob">4B. SICF raw glob</Link>
             <Link href="/checks">Additional checks</Link>
           </nav>
         </header>

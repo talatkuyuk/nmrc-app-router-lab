@@ -246,10 +246,10 @@ Dynamic only: {later}`,
       <Check
         id="guard-sources"
         title="sources without its flag is a configuration error"
-        tests="Supplying sources does not enable SCF, even when it is empty."
+        tests="Supplying sources enables neither SCF nor SICF, even when it is empty."
         setup={<code>{"{ sources: {} }"}</code>}
         expected={[
-          '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+          '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
         ]}
       >
         <Outcome result={guard} />

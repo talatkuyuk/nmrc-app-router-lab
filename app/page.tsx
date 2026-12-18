@@ -3,10 +3,10 @@ import Link from "next/link";
 export default function Page() {
   return (
     <>
-      <p className="kicker">Next.js 16 · App Router · NMRC 3.1.0-beta.5</p>
+      <p className="kicker">Next.js 16 · App Router · NMRC 3.1.0-beta.6</p>
       <h1>MDX module resolution and import</h1>
       <p>
-        Three independent ways to render the tutorial article in one
+        Four independent ways to render the tutorial article in one
         application.
       </p>
       <section className="panel">
@@ -43,6 +43,26 @@ export default function Page() {
         <p>
           Discover raw MDX partials using the bundler and register their source
           strings automatically.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>
+          <Link href="/sicf-raw">Fourth way: Raw MDX source instances</Link>
+        </h2>
+        <p>
+          SICF compiles every static occurrence of a raw partial separately, so
+          each one gets its own Composition Zone and heading IDs.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>
+          <Link href="/sicf-raw-glob">
+            Fourth way: Automatic raw MDX discovery with source instances
+          </Link>
+        </h2>
+        <p>
+          The bundler-discovered raw partials of the third way, composed by SICF
+          instead of SCF.
         </p>
       </section>
       <section className="panel">

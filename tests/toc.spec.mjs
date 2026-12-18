@@ -3,9 +3,17 @@ import { test, expect, visit } from "./fixtures.mjs";
 /**
  * Each entry: [numbering, heading text, href, elements in the article with that ID].
  * Numbering comes from the plugin with the skipped h1 position dropped.
- * Targets: 0 = broken link, 1 = unique, 2 = ID exists twice (Note.mdx renders twice).
+ * Targets: 0 = broken link, 1 = unique, 2 = ID exists twice (SCF renders one Note.mdx module twice).
  */
 const ROOT_ONLY = [["1.", "Article content", "#article-content", 1]];
+
+const BY_OCCURRENCE = [
+  ["1.", "Introduction", "#introduction-introduction", 1],
+  ["1.1.", "Heading For Note", "#note-heading-for-note", 1],
+  ["2.", "Article content", "#article-content", 1],
+  ["3.", "Disclaimer", "#disclaimer-disclaimer", 1],
+  ["3.1.", "Heading For Note", "#note-1-heading-for-note", 1],
+];
 
 const CASES = [
   {
@@ -39,6 +47,16 @@ const CASES = [
       ["3.", "Disclaimer", "#disclaimer-disclaimer", 1],
       ["3.1.", "Heading For Note", "#note-heading-for-note", 2],
     ],
+  },
+  {
+    route: "sicf-raw",
+    title: "SICF + CAST: composed remark TOC re-slugs occurrence-prefixed text; every link has one target",
+    toc: BY_OCCURRENCE,
+  },
+  {
+    route: "sicf-raw-glob",
+    title: "SICF + CAST: composed rehype TOC reads occurrence-prefixed IDs; every link has one target",
+    toc: BY_OCCURRENCE,
   },
 ];
 

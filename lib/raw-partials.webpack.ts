@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-const partials = import.meta.webpackContext("../../content/runtime/partials", {
+const partials = import.meta.webpackContext("../content/runtime/partials", {
   recursive: true,
   regExp: /\.mdx$/,
   mode: "sync",
