@@ -10,3 +10,54 @@ article h1 { line-height: 1.25; }
 .kicker { color: #526078; font-size: .9rem; text-transform: uppercase; letter-spacing: .04em; }
 code { background: #eef1f6; padding: .15em .3em; border-radius: 4px; }
 table { border-collapse: collapse; } td, th { border: 1px solid #a6b2c2; padding: .35rem .8rem; }
+.layout { display: grid; gap: 1rem; }
+@media (min-width: 900px) { .layout { grid-template-columns: 1fr 260px; align-items: start; } .layout > aside { position: sticky; top: 1rem; } }
+.toc { padding: 1rem 1.25rem; background: white; border: 1px solid #dce1e9; border-radius: 12px; font-size: .92rem; }
+.toc h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc-number { color: #526078; font-variant-numeric: tabular-nums; margin-right: .35rem; }
+.muted { color: #526078; font-size: .85rem; }
+.toc li { margin: .3rem 0; }
+.explain { border-left: 4px solid #24529c; }
+.check-group > h2 { margin: 2.5rem 0 .25rem; }
+.check { padding: 1.25rem 1.5rem; background: white; border: 1px solid #dce1e9; border-radius: 12px; margin: 1rem 0; }
+.check header { all: unset; display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; justify-content: space-between; }
+.check h3 { margin: 0; font-size: 1.05rem; }
+.check dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: .75rem 0 0; }
+.check dt { font-weight: 650; color: #526078; }
+.check dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.check dd ul { margin: 0; padding-left: 1.1rem; }
+.actual { padding: .5rem .75rem; background: #f6f7fa; border-radius: 8px; }
+.status { font-size: .85rem; font-weight: 650; padding: .1rem .6rem; border-radius: 999px; background: #eef1f6; color: #526078; }
+.status[data-state="pass"] { background: #dff3e4; color: #1d5b2c; }
+.status[data-state="fail"] { background: #fde2e1; color: #8a1c14; }
+/* Headings: the TOC target gets a hand outside the text flow, so nothing moves. */
+:is(h1, h2, h3, h4, h5, h6)[id] { position: relative; scroll-margin-top: 1rem; }
+:is(h1, h2, h3, h4, h5, h6)[id]:target::before {
+  content: "👉";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-right: .3rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+/* Tooltip: label drawn from data-tooltip, shown while the heading is hovered. */
+.tooltip { position: relative; }
+.tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: .3rem;
+  padding: .15rem .5rem;
+  font: 600 .75rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: white;
+  background: #172033;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+:is(h1, h2, h3, h4, h5, h6):hover > .tooltip::after { opacity: 1; }

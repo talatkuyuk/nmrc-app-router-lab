@@ -12,10 +12,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <header>
           <Link href="/">NMRC consumer for module resolution and import</Link>
           <nav aria-label="Composition methods">
-            <Link href="/precompiled">1. Precompiled</Link>
-            <Link href="/raw">2. Raw source</Link>
-            <Link href="/raw-glob">2B. Raw discovery</Link>
-            <Link href="/evaluated">3. Evaluated</Link>
+            <Link href="/mrf-with-loader">1. MRF with loader</Link>
+            <Link href="/mrf-evaluated-module">2. MRF evaluated module</Link>
+            <Link href="/scf-raw">3. SCF raw</Link>
+            <Link href="/scf-raw-glob">3B. SCF raw glob</Link>
             <Link href="/checks">Additional checks</Link>
           </nav>
         </header>

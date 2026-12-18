@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import createMDX from "@next/mdx";
 import remarkGfm from "remark-gfm";
-import rehypeSlug from "rehype-slug";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
@@ -40,9 +40,9 @@ const nextConfig = {
 
           config.plugins.push(
             new webpack.NormalModuleReplacementPlugin(
-              /[/\\]app[/\\]raw-glob[/\\]partials\.ts$/,
+              /[/\\]app[/\\]scf-raw-glob[/\\]partials\.ts$/,
               fileURLToPath(
-                new URL("./app/raw-glob/partials.webpack.ts", import.meta.url),
+                new URL("./app/scf-raw-glob/partials.webpack.ts", import.meta.url),
               ),
             ),
           );
@@ -65,6 +65,6 @@ export default createMDX({
   extension: /content[/\\]precompiled[/\\].*\.mdx$/,
   options: {
     remarkPlugins: webpackMode ? [remarkGfm] : ["remark-gfm"],
-    rehypePlugins: webpackMode ? [rehypeSlug] : ["rehype-slug"],
+    rehypePlugins: webpackMode ? [rehypeFlexibleSlug] : ["rehype-flexible-slug"],
   },
 })(nextConfig);

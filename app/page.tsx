@@ -11,7 +11,7 @@ export default function Page() {
       </p>
       <section className="panel">
         <h2>
-          <Link href="/precompiled">First way: Precompiled MDX</Link>
+          <Link href="/mrf-with-loader">First way: Precompiled MDX</Link>
         </h2>
         <p>
           The Next.js bundler prepares the partials; scope values travel through
@@ -20,7 +20,16 @@ export default function Page() {
       </section>
       <section className="panel">
         <h2>
-          <Link href="/raw">Second way: Raw MDX</Link>
+          <Link href="/mrf-evaluated-module">Second way: Evaluated MDX</Link>
+        </h2>
+        <p>
+          Explicit dependency-order evaluation and direct registration of
+          complete module namespaces.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>
+          <Link href="/scf-raw">Third way: Raw MDX</Link>
         </h2>
         <p>
           NMRC prepares reachable dependencies and supplies the inherited scope
@@ -29,20 +38,11 @@ export default function Page() {
       </section>
       <section className="panel">
         <h2>
-          <Link href="/raw-glob">Second way: Automatic raw MDX discovery</Link>
+          <Link href="/scf-raw-glob">Third way: Automatic raw MDX discovery</Link>
         </h2>
         <p>
           Discover raw MDX partials using the bundler and register their source
           strings automatically.
-        </p>
-      </section>
-      <section className="panel">
-        <h2>
-          <Link href="/evaluated">Third way: Evaluated MDX</Link>
-        </h2>
-        <p>
-          Explicit dependency-order evaluation and direct registration of
-          complete module namespaces.
         </p>
       </section>
       <section className="panel">
