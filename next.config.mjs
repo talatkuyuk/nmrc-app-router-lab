@@ -15,9 +15,33 @@ const rawDirectory = fileURLToPath(
   new URL("./content/runtime/partials/", import.meta.url),
 );
 
+// Standalone output is opt-in so `next start` keeps working for the main suites.
+const standalone = process.env.NMRC_OUTPUT === "standalone";
+
+// Separately tested deployment configuration, off by default: files that the
+// /native-fallback route loads only through a native import() at request
+// time. File tracing cannot see such imports, so standalone output omits them.
+const traceNativeImports = process.env.NMRC_TRACE_NATIVE === "1";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingRoot: root,
+  ...(standalone && { output: "standalone" }),
+
+  // Inlined at build time so /native-fallback reports how it was built.
+  env: {
+    NMRC_BUILD_BUNDLER: webpackMode ? "webpack" : "turbopack",
+    NMRC_BUILD_OUTPUT: standalone ? "standalone" : "default",
+    NMRC_BUILD_TRACE_NATIVE: traceNativeImports ? "on" : "off",
+  },
+  ...(traceNativeImports && {
+    outputFileTracingIncludes: {
+      "/native-fallback": [
+        "./native-modules/**/*",
+        "./node_modules/date-fns/**/*",
+      ],
+    },
+  }),
 
   turbopack: {
     root,

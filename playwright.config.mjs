@@ -3,8 +3,14 @@ import { defineConfig } from "@playwright/test";
 const port = Number(process.env.NMRC_TEST_PORT || 3216);
 const baseURL = `http://127.0.0.1:${port}`;
 
+// "standard" serves the current build with `next start`. "standalone" serves
+// `.next/standalone` from an isolated copy (scripts/standalone-server.mjs);
+// only the native fallback suite targets that deployment.
+const deployment = process.env.NMRC_DEPLOYMENT === "standalone" ? "standalone" : "standard";
+
 export default defineConfig({
   testDir: "./tests",
+  ...(deployment === "standalone" && { testMatch: "native-fallback.spec.mjs" }),
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -16,10 +22,17 @@ export default defineConfig({
     { name: "Browser (JavaScript enabled)", use: { javaScriptEnabled: true } },
   ],
   webServer: {
-    command: `npm run start -- --port ${port}`,
+    command:
+      deployment === "standalone"
+        ? "node scripts/standalone-server.mjs"
+        : `npm run start -- --port ${port}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 90_000,
-    env: { NEXT_TELEMETRY_DISABLED: "1" },
+    env: {
+      NEXT_TELEMETRY_DISABLED: "1",
+      NMRC_DEPLOYMENT: deployment,
+      PORT: String(port),
+    },
   },
 });

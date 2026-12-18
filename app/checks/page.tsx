@@ -3,6 +3,7 @@ import { CastChecks } from "./_sections/cast";
 import { CsrChecks } from "./_sections/csr";
 import { MrfChecks } from "./_sections/mrf";
 import { ScfChecks } from "./_sections/scf";
+import { SicfChecks } from "./_sections/sicf";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export default function Page() {
       <BaselineChecks />
       <MrfChecks />
       <ScfChecks />
+      <SicfChecks />
       <CastChecks />
       <CsrChecks />
     </>

@@ -47,6 +47,32 @@ const GROUPS = {
     ],
     mixed: ["Plugin probe", "MDX", "42", "Old value"],
   },
+  sicf: {
+    "sicf-guard-both": [
+      '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
+    ],
+    "sicf-without-mrf": ["Note body.", "Note: note (parent: root)", "Note: note-1 (parent: root)"],
+    "sicf-zones-without-cast": [
+      "Root: no zone",
+      "Note: note (parent: root)",
+      "Note: note-1 (parent: root)",
+    ],
+    "sicf-dynamic-only": [
+      `Dynamic only: [source instance composition in mdx] Module "${CHECKS_BASE}Later.mdx" is not registered in this document instance.`,
+    ],
+    "sicf-private-binding": [
+      'Private key: [source instance composition in mdx] Internal instance key "nmrc-instance:1" is not importable.',
+      "Note: note-1 (parent: root)",
+    ],
+    "sicf-module-only": ["Exported title: Note title", "Note: no zone"],
+    "sicf-ineligible": ["Inline [note] use.", "Root: no zone | (no heading): no zone"],
+    "sicf-nested": [
+      "Box: box (parent: root)",
+      "Note: note (parent: box)",
+      "Box: box-1 (parent: root)",
+      "Note: note-1 (parent: box-1)",
+    ],
+  },
   cast: {
     composed: [
       "Leaf heading",
@@ -125,6 +151,36 @@ test.describe("details beyond text", () => {
     await expect(mixed.locator('h2[id="plugin-probe"]')).toHaveCount(3);
     await expect(mixed.getByRole("cell", { name: "42", exact: true })).toHaveCount(3);
     await expect(mixed.locator("del")).toHaveCount(3);
+  });
+
+  test("sicf: two static uses render two instances with two zones", async ({ page }) => {
+    const card = page.getByTestId("sicf-without-mrf");
+    await expect(card.locator("[data-actual]").getByRole("heading", { name: "Note" })).toHaveCount(2);
+    await expect(card.getByTestId("zones")).toHaveText(
+      "Zones: Root: no zone | Note: note (parent: root) | Note: note-1 (parent: root)",
+    );
+  });
+
+  test("sicf: ineligible uses compile Note.mdx once and render it three times", async ({
+    page,
+  }) => {
+    const card = page.getByTestId("sicf-ineligible");
+    await expect(card.getByTestId("zones")).toHaveText("Zones: Root: no zone | (no heading): no zone");
+    await expect(card.locator("[data-actual]")).toContainText(
+      /Inline \[note\] use\.\s*\[note\]\s*\[note\]\s*Zones:/,
+    );
+  });
+
+  test("sicf: module-only import compiles Note.mdx once without a zone", async ({ page }) => {
+    await expect(page.getByTestId("sicf-module-only").getByTestId("zones")).toHaveText(
+      "Zones: Root: no zone | Note: no zone",
+    );
+  });
+
+  test("sicf: nested zones are allocated depth-first with their parents", async ({ page }) => {
+    await expect(page.getByTestId("sicf-nested").getByTestId("zones")).toHaveText(
+      "Zones: Root: no zone | Box: box (parent: root) | Note: note (parent: box) | Box: box-1 (parent: root) | Note: note-1 (parent: box-1)",
+    );
   });
 
   test("cast: composed Leaf heading is rendered at level 3", async ({ page }) => {

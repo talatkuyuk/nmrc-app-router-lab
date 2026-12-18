@@ -19,7 +19,13 @@
     "test": "npm run build && npm run test:built",
     "test:webpack": "npm run build:webpack && npm run test:built",
     "validate": "npm run typecheck && npm test",
-    "validate:webpack": "npm run typecheck && npm run test:webpack"
+    "validate:webpack": "npm run typecheck && npm run test:webpack",
+    "build:standalone": "NMRC_OUTPUT=standalone next build",
+    "build:standalone:webpack": "NMRC_OUTPUT=standalone NMRC_BUNDLER=webpack next build --webpack",
+    "test:standalone": "npm run build:standalone && NMRC_DEPLOYMENT=standalone playwright test",
+    "test:standalone:webpack": "npm run build:standalone:webpack && NMRC_DEPLOYMENT=standalone playwright test",
+    "test:standalone:traced": "NMRC_TRACE_NATIVE=1 npm run build:standalone && NMRC_DEPLOYMENT=standalone playwright test",
+    "test:standalone:traced:webpack": "NMRC_TRACE_NATIVE=1 npm run build:standalone:webpack && NMRC_DEPLOYMENT=standalone playwright test"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.1.1",

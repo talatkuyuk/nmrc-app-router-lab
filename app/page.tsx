@@ -67,6 +67,15 @@ export default function Page() {
       </section>
       <section className="panel">
         <h2>
+          <Link href="/native-fallback">Native module import fallback</Link>
+        </h2>
+        <p>
+          Node.js built-ins, npm packages and local modules loaded with a native
+          import() from root and nested MDX, under MRF, SCF and SICF.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>
           <Link href="/checks">Additional checks</Link>
         </h2>
         <p>

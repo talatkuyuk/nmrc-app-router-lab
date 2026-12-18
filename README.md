@@ -22,7 +22,7 @@ Production Turbopack: `npm run build && npm start`.
 
 Webpack (macOS/Linux): `npm run validate:webpack` or `npm run dev:webpack`. The Webpack scripts select the separate loader configuration using `NMRC_BUNDLER=webpack`. The scoped `react-server` resolver rule for precompiled RSC MDX follows the existing NMRC Webpack tutorial. For the `-raw-glob` routes, Webpack loads `content/runtime/partials/*.mdx` as `asset/source` and swaps `lib/raw-partials.ts` (Turbopack `import.meta.glob`) for `lib/raw-partials.webpack.ts` (`import.meta.webpackContext`). Both `/scf-raw-glob` and `/sicf-raw-glob` use it.
 
-Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each bundler run has 112 browser tests (56 per browser mode), organized as:
+Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 162 browser tests (81 per browser mode), organized as:
 
 | File | Covers |
 | --- | --- |
@@ -31,6 +31,8 @@ Playwright runs against a production build, with and without JavaScript, on port
 | `tests/toc.spec.mjs` | TOC numbering, entries, hrefs and how many article elements each href targets |
 | `tests/headings.spec.mjs` | 👉 on the `:target` heading without layout shift, duplicated-ID targeting, `#id` hover tooltips |
 | `tests/checks.spec.mjs` | Every `/checks` card, grouped by feature, plus style/count/hydration details |
+| `tests/native-fallback.spec.mjs` | Every `/native-fallback` probe; expectations depend on the deployment and the build (see below) |
+
  `npm run test:built` tests the current production build without rebuilding. `npm run validate` runs strict package and app typechecks, build, then browser tests. The app contains no client-side feature requiring interactivity; the enabled-JS project checks the same rendered result and browser errors, not a separate hydration-state contract.
 
 ## Feature flags (beta.6)
@@ -46,15 +48,16 @@ Since beta.5 every RSC composition feature is opt-in, and a registry supplied wi
 
 ## Routes
 
-| Route                   | Flags             | Registry values                                         | Table of contents                                                               |
-| ----------------------- | ----------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `/mrf-with-loader`      | MRF               | Two `@next/mdx` namespaces                              | `remark-flexible-toc` as an ordinary plugin: root headings only                 |
-| `/mrf-evaluated-module` | MRF               | `date-fns` plus three `result.mod` namespaces           | `remark-flexible-toc` as an ordinary plugin: root headings only                 |
-| `/scf-raw`              | SCF + CAST + MRF  | Three raw strings in `sources`; `date-fns` in `modules` | `operateOnlyInComposedAst(remark-flexible-toc)`: every document                 |
-| `/scf-raw-glob`         | SCF + CAST + MRF  | Bundler-discovered raw strings; `date-fns` in `modules` | `operateOnlyInComposedAst(rehype-flexible-toc)`: every document, existing IDs   |
-| `/sicf-raw`             | SICF + CAST + MRF | Three raw strings in `sources`; `date-fns` in `modules` | `operateOnlyInComposedAst(remark-flexible-toc)`: every occurrence               |
-| `/sicf-raw-glob`        | SICF + CAST + MRF | Bundler-discovered raw strings; `date-fns` in `modules` | `operateOnlyInComposedAst(rehype-flexible-toc)`: every occurrence, existing IDs |
-| `/checks`               | per card          | See below                                               | —                                                                               |
+| Route                   | Flags             | Registry values                                              | Table of contents                                                               |
+| ----------------------- | ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `/mrf-with-loader`      | MRF               | Two `@next/mdx` namespaces                                   | `remark-flexible-toc` as an ordinary plugin: root headings only                 |
+| `/mrf-evaluated-module` | MRF               | `date-fns` plus three `result.mod` namespaces                | `remark-flexible-toc` as an ordinary plugin: root headings only                 |
+| `/scf-raw`              | SCF + CAST + MRF  | Three raw strings in `sources`; `date-fns` in `modules`      | `operateOnlyInComposedAst(remark-flexible-toc)`: every document                 |
+| `/scf-raw-glob`         | SCF + CAST + MRF  | Bundler-discovered raw strings; `date-fns` in `modules`      | `operateOnlyInComposedAst(rehype-flexible-toc)`: every document, existing IDs   |
+| `/sicf-raw`             | SICF + CAST + MRF | Three raw strings in `sources`; `date-fns` in `modules`      | `operateOnlyInComposedAst(remark-flexible-toc)`: every occurrence               |
+| `/sicf-raw-glob`        | SICF + CAST + MRF | Bundler-discovered raw strings; `date-fns` in `modules`      | `operateOnlyInComposedAst(rehype-flexible-toc)`: every occurrence, existing IDs |
+| `/checks`               | per card          | See below                                                    | —                                                                               |
+| `/native-fallback`      | MRF, SCF, SICF    | `@registry/greeting`; everything else is a native `import()` | —                                                                               |
 
 Route names start with the composition feature they exercise: `mrf-` for the module resolution feature (a namespace from the `@next/mdx` loader, or the `result.mod` of a manually evaluated module), `scf-` for the source composition feature and `sicf-` for the source instance composition feature (beta.6). Each `sicf-` route uses the same plugins as its `scf-` counterpart, so the only difference is the composition feature: `/sicf-raw` uses `remark-flexible-toc` + `rehype-flexible-slug`, `/sicf-raw-glob` uses `rehype-flexible-slug` + `rehype-flexible-toc`. Both `-raw-glob` routes share the bundler discovery in `lib/raw-partials.ts`.
 
@@ -82,12 +85,34 @@ The `/checks` route shows one card per check: what it tests, its setup, the expe
 | Baseline (flags off) | provider binding, component override |
 | MRF | named exports, import alias vs scope, dynamic `import()` from the registry, missing registration in registry-only mode, `modules` without flag |
 | SCF | inherited scope/frontmatter/VFile metadata, bare key (`"shared-note"`), native fallback with SCF alone, dynamic `import()` reusing a prepared source, dynamically-only reached source, circular dependency, same key in both registries, `sources` without flag, mixed precompiled/raw/evaluated registry |
+| SICF | SCF and SICF together, composition without MRF, zones in ordinary plugins without CAST, dynamic-only raw import, `import()` of a private instance key, module-only import (no zone), inline and `.map()` JSX (no zone), nested `zone.parent` |
 | CAST | `operateOnlyInComposedAst` across documents, `operateInComposedAst` in both phases vs only composed, composed HAST IDs, `enableComposedAst` without SCF or SICF |
 | CSR | `serialize({ enableModuleResolution })` + `MDXClient` with a client-side `modules` registry, SSR and hydration |
 
 Duplicate `plugin-probe` IDs in the mixed card are intentional: ordinary plugins operate on separate document ASTs.
 
 `src/public-types.tsx` is a strict declaration probe for the package's public entry points, including the `Sources` type, feature flags, CAST helpers and the beta.6 `getSourceZone` / `SourceZone`.
+
+## Native module import fallback
+
+`/native-fallback` runs one `evaluate()` per probe, so a failing import never hides another result. It covers eight modes: MRF; SCF and SICF, each without MRF, with MRF, and with MRF and `nativeModuleImportFallback: false`; and MRF with the fallback disabled. Each mode imports four targets, statically and with `import()`, from the root document and from a nested raw source:
+
+- the Node.js built-in `node:path`
+- the npm package `date-fns`
+- the local module `native-modules/greeting.mjs`
+- the preloaded registry entry `@registry/greeting`
+
+Two extra sections cover a local module with its own npm dependency (`native-modules/published.mjs` imports `date-fns`) and two ways of deriving `baseUrl` (`process.cwd()` vs `import.meta.url`). The page also shows the bundler, build output and tracing configuration (inlined by `next.config.mjs`), and the tests derive their expectations from them.
+
+Standalone output (`output: "standalone"`) is opt-in through `NMRC_OUTPUT=standalone`. `scripts/standalone-server.mjs` copies `.next/standalone` plus `.next/static` to an isolated directory and starts `server.js` there. The directory must be outside the project, with no `node_modules` in any parent. The server runs under `node --permission` with reads and writes limited to that directory, so neither the project's `node_modules` nor the original source tree can make a native import succeed by accident. Set the directory with `NMRC_STANDALONE_DIR` (default: a new directory in the OS temp directory). Only `tests/native-fallback.spec.mjs` runs against standalone (24 tests).
+
+| Script | Build | Served by |
+| --- | --- | --- |
+| `npm run validate` / `validate:webpack` | default output | `next start` in the project |
+| `npm run test:standalone` / `test:standalone:webpack` | standalone, no extra tracing | isolated `server.js` |
+| `npm run test:standalone:traced` / `test:standalone:traced:webpack` | standalone, `NMRC_TRACE_NATIVE=1` | isolated `server.js` |
+
+`NMRC_TRACE_NATIVE=1` is the only deployment configuration change, tested separately. It adds `outputFileTracingIncludes` for `/native-fallback` (`./native-modules/**/*` and `./node_modules/date-fns/**/*`), because file tracing cannot see imports that MDX performs at request time. Without it, standalone output has no `date-fns`, and the npm probes and `published.mjs` fail with `Cannot find package 'date-fns'`. Webpack bakes the build-time path into `import.meta.url`, so in an isolated standalone copy a `baseUrl` derived from it points into the original tree and is denied. Turbopack relocates it. See `AUDIT-NATIVE-FALLBACK.md` for the full matrix and root causes.
 
 ## Add to the existing consumer repository
 
@@ -97,4 +122,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 112 Playwright tests pass with both Turbopack and Webpack. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 162 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.

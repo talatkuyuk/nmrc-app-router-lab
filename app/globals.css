@@ -61,3 +61,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #a6b2c2; padding
   pointer-events: none;
 }
 :is(h1, h2, h3, h4, h5, h6):hover > .tooltip::after { opacity: 1; }
+
+/* Wide probe tables scroll inside their panel instead of the page. */
+.table-scroll { overflow-x: auto; }
+.table-scroll td code { overflow-wrap: anywhere; }

@@ -10,7 +10,7 @@ The app can be validated independently without modifying the original 12 consume
   "kind": "app",
   "react": 19,
   "next": 16,
-  "routes": ["/mrf-with-loader", "/mrf-evaluated-module", "/scf-raw", "/scf-raw-glob", "/sicf-raw", "/sicf-raw-glob", "/checks"],
+  "routes": ["/mrf-with-loader", "/mrf-evaluated-module", "/scf-raw", "/scf-raw-glob", "/sicf-raw", "/sicf-raw-glob", "/native-fallback", "/checks"],
   "reactVersion": "19.3.1",
   "suite": "module-resolution"
 }

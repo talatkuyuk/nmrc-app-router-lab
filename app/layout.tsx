@@ -18,6 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/scf-raw-glob">3B. SCF raw glob</Link>
             <Link href="/sicf-raw">4. SICF raw</Link>
             <Link href="/sicf-raw-glob">4B. SICF raw glob</Link>
+            <Link href="/native-fallback">Native fallback</Link>
             <Link href="/checks">Additional checks</Link>
           </nav>
         </header>
