@@ -2,41 +2,40 @@ import { test, expect, visit, javaScriptEnabled } from "./fixtures.mjs";
 
 /**
  * GFM footnotes (remark-gfm) in composed MDX under SICF + CAST, with
- * lib/rehype-zone-footnotes.ts and lib/merged-footnotes.ts. Every document
- * references `[^info]`. Article and Note define it; Introduction and
- * Disclaimer do not, so they share the Article's definition. Note references
- * its own twice and occurs three times.
+ * lib/rehype-zone-footnotes.ts and lib/rehype-merged-footnotes.ts. Every document
+ * defines its own footnotes. Article, Introduction (as `[^intro]`) and
+ * Disclaimer define the same text; Note references its own twice and occurs
+ * three times. Identical definitions are one entry.
  *
  * Footnote IDs keep the zone prefix of their occurrence, so they are unique.
  * All definitions are gathered in one section at the end of the root document
- * and numbered in reading order across documents. The root document (Article)
- * has no zone and keeps the default IDs.
+ * and numbered in reading order across documents. An entry keeps the ID of the
+ * first definition compiled; the root document (Article) is compiled first
+ * and has no zone.
  */
 
-// Zone prefix and suffix of each reference, its merged number and the zone of
-// the definition it uses, in DOM order: Intro, Note in Intro ×2, Article,
+// Zone prefix, name and suffix of each reference, its merged number and the
+// zone of its entry, in DOM order: Intro, Note in Intro ×2, Article,
 // Disclaimer, Note in Disclaimer ×2, Note in Article ×2.
 const REFERENCES = [
-  ["introduction-", "", 1, ""],
-  ["note-", "", 2, "note-"],
-  ["note-", "-2", 2, "note-"],
-  ["", "", 1, ""],
-  ["disclaimer-", "", 1, ""],
-  ["note-1-", "", 3, "note-1-"],
-  ["note-1-", "-2", 3, "note-1-"],
-  ["note-2-", "", 4, "note-2-"],
-  ["note-2-", "-2", 4, "note-2-"],
+  ["introduction-", "intro", "", 1, ""],
+  ["note-", "info", "", 2, "note-"],
+  ["note-", "info", "-2", 2, "note-"],
+  ["", "info", "", 1, ""],
+  ["disclaimer-", "info", "", 1, ""],
+  ["note-1-", "info", "", 2, "note-"],
+  ["note-1-", "info", "-2", 2, "note-"],
+  ["note-2-", "info", "", 2, "note-"],
+  ["note-2-", "info", "-2", 2, "note-"],
 ];
 
-// Definitions in the merged section, in numbering order, with their text.
+// Entries in the merged section, in numbering order, with their text.
 const DEFINITIONS = [
   ["", "Article footnote"],
   ["note-", "Note footnote"],
-  ["note-1-", "Note footnote"],
-  ["note-2-", "Note footnote"],
 ];
 
-const BACKLINK_LABELS = ["1", "1-2", "1-3", "2", "2-2", "3", "3-2", "4", "4-2"];
+const BACKLINK_LABELS = ["1", "1-2", "1-3", "2", "2-2", "2-3", "2-4", "2-5", "2-6"];
 
 const BY_ZONE = [
   "introduction-introduction",
@@ -48,7 +47,9 @@ const BY_ZONE = [
 ];
 
 const textOf = Object.fromEntries(DEFINITIONS);
-const referenceId = ([zone, suffix]) => `${zone}user-content-fnref-info${suffix}`;
+const referenceId = ([zone, name, suffix]) => `${zone}user-content-fnref-${name}${suffix}`;
+const entryOf = (reference) => reference[4];
+const numberOf = (reference) => reference[3];
 
 const ids = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.id));
 const attributes = (locator, name) =>
@@ -92,10 +93,10 @@ test("references keep zone IDs and get merged numbers", async ({ page }) => {
   const references = page.getByTestId("footnotes-raw-glob").locator("a[data-footnote-ref]");
   expect(await ids(references)).toEqual(REFERENCES.map(referenceId));
   expect(await attributes(references, "href")).toEqual(
-    REFERENCES.map(([, , , definition]) => `#${definition}user-content-fn-info`),
+    REFERENCES.map((reference) => `#${entryOf(reference)}user-content-fn-info`),
   );
   expect(await attributes(references, "aria-describedby")).toEqual(REFERENCES.map(() => "footnote-label"));
-  await expect(references).toHaveText(REFERENCES.map(([, , number]) => String(number)));
+  await expect(references).toHaveText(REFERENCES.map((reference) => String(numberOf(reference))));
 });
 
 test("definitions are listed in numbering order with matching backlinks", async ({ page }) => {
@@ -108,20 +109,21 @@ test("definitions are listed in numbering order with matching backlinks", async 
   expect(await attributes(backlinks, "aria-label")).toEqual(
     BACKLINK_LABELS.map((label) => `Back to reference ${label}`),
   );
-  // Grouped by definition, backlinks return to the references in DOM order:
-  // the Article's to Introduction, Article and Disclaimer.
+  // Grouped by entry, backlinks return to the references in DOM order: the
+  // Article's entry to Introduction, Article and Disclaimer, Note's to all six.
   expect(await attributes(backlinks, "href")).toEqual(
     DEFINITIONS.flatMap(([zone]) =>
-      REFERENCES.filter(([, , , definition]) => definition === zone).map(
+      REFERENCES.filter((reference) => entryOf(reference) === zone).map(
         (reference) => `#${referenceId(reference)}`,
       ),
     ),
   );
   expect(await attributes(definitions.first().locator("a[data-footnote-backref]"), "href")).toEqual([
-    "#introduction-user-content-fnref-info",
+    "#introduction-user-content-fnref-intro",
     "#user-content-fnref-info",
     "#disclaimer-user-content-fnref-info",
   ]);
+  await expect(definitions.nth(1).locator("a[data-footnote-backref]")).toHaveCount(6);
 });
 
 test("all IDs are unique and every footnote link has exactly one target", async ({ page }) => {
@@ -141,28 +143,27 @@ test("all IDs are unique and every footnote link has exactly one target", async 
   }
 });
 
-test("each reference resolves to its own definition, or the root's shared one", async ({
-  page,
-}) => {
+test("each reference resolves to the entry with its own definition's text", async ({ page }) => {
   const article = page.getByTestId("footnotes-raw-glob");
   const hrefs = await attributes(article.locator("a[data-footnote-ref]"), "href");
-  for (const [index, [, , , definition]] of REFERENCES.entries()) {
-    expect(hrefs[index]).toBe(`#${definition}user-content-fn-info`);
+  for (const [index, reference] of REFERENCES.entries()) {
+    expect(hrefs[index]).toBe(`#${entryOf(reference)}user-content-fn-info`);
     await expect(article.locator(`[id="${hrefs[index].slice(1)}"]`)).toHaveText(
-      new RegExp(`^\\s*${textOf[definition]}`),
+      new RegExp(`^\\s*${textOf[entryOf(reference)]}`),
     );
   }
 });
 
 test("clicking a reference in the third Note and its backlink round-trips", async ({ page }) => {
   const article = page.getByTestId("footnotes-raw-glob");
-  const definition = article.locator('[id="note-2-user-content-fn-info"]');
+  // The three Note occurrences share one entry, with the first one's ID.
+  const definition = article.locator('[id="note-user-content-fn-info"]');
 
   for (const suffix of ["", "-2"]) {
     const reference = `note-2-user-content-fnref-info${suffix}`;
     await article.locator(`[id="${reference}"]`).click();
-    await expect(page).toHaveURL(/#note-2-user-content-fn-info$/);
-    await expect(page.locator(":target")).toHaveAttribute("id", "note-2-user-content-fn-info");
+    await expect(page).toHaveURL(/#note-user-content-fn-info$/);
+    await expect(page.locator(":target")).toHaveAttribute("id", "note-user-content-fn-info");
     await expect(definition).toHaveText(/^\s*Note footnote/);
 
     await definition.locator(`a[data-footnote-backref][href="#${reference}"]`).click();
@@ -171,7 +172,7 @@ test("clicking a reference in the third Note and its backlink round-trips", asyn
   }
 });
 
-test("clicking the Disclaimer reference lands on the shared note and returns", async ({ page }) => {
+test("clicking the Disclaimer reference lands on the identical Article note and returns", async ({ page }) => {
   const article = page.getByTestId("footnotes-raw-glob");
   const definition = article.locator('[id="user-content-fn-info"]');
   const reference = "disclaimer-user-content-fnref-info";

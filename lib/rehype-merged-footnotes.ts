@@ -3,32 +3,19 @@ import { jsx, jsxs } from "react/jsx-runtime";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import type { MDXComponents } from "mdx/types";
 import { getSourceZone } from "next-mdx-remote-client/rsc";
-import { getZonePrefix } from "./document-prefix";
 
 type Node = {
   type: string;
   tagName?: string;
   name?: string;
   value?: string;
-  identifier?: string;
-  label?: string;
-  data?: object;
   attributes?: object[];
   properties?: Record<string, unknown>;
   children?: Node[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
 };
-
-/**
- * The composed tree as operateOnlyInComposedAst sees it. `Node` declares mdast
- * `position` and `data` loosely, which unist's `Node` does not accept.
- */
-type Tree = { type: string; children?: Node[] };
 
 const LABEL_ID = "footnote-label";
 const PLACEHOLDER = "FootnoteSection";
-/** Marks references that only make remark-rehype keep an uncalled definition. */
-const KEEP = "dataFootnoteKeep";
 
 const isReference = (node: Node) =>
   node.tagName === "a" && "dataFootnoteRef" in (node.properties ?? {});
@@ -45,13 +32,13 @@ const isSource = (file: object) =>
  * section at the end of the root document, numbered in reading order. Needs
  * SICF + CAST and the unique IDs of `rehypeZoneFootnotes`.
  *
- * A source uses its own definition of `[^name]`. If it has none, it shares the
- * definition of the root document. If the root has none either, `[^name]` stays
- * text, as in GFM.
+ * Every document is plain GFM with its own definitions. Definitions that look
+ * the same to the reader are one footnote, whatever their names and documents:
+ * see `contentOf`. The entry keeps the ID of the first one compiled, which is
+ * the root's if it has one.
  *
  * Call it once per `evaluate()`: the result holds the footnotes of one page.
  *
- * - `remarkSharedFootnotes`: ordinary plugin, after `remark-gfm`.
  * - `rehypeCollectFootnotes`: ordinary plugin, after `rehypeZoneFootnotes`.
  *   Removes the sections of the documents and keeps their definitions.
  * - `rehypeNumberFootnotes`: inside `operateOnlyInComposedAst`. Only the
@@ -64,96 +51,36 @@ const isSource = (file: object) =>
  * MDX expressions, JSX and footnote references in them are errors.
  */
 export function createMergedFootnotes() {
-  /** Names defined by the root document, which is compiled before its sources. */
-  const shared = new Set<string>();
   const definitions = new Map<string, Node>();
+  /** Content of a definition -> ID of the entry that represents it. */
+  const entries = new Map<string, string>();
   /** Definition ID -> IDs of its references, both in reading order. */
   const references = new Map<string, string[]>();
   /** The first section that remark-rehype generated: the model for the merged one. */
   let model: Node | undefined;
 
-  function remarkSharedFootnotes() {
-    return (tree: object, file: object): undefined => {
-      const root = tree as Node;
-      if (isSource(file)) shareReferences(root, String(file));
-      else keepDefinitions(root);
-    };
-  }
-
-  /** remark-rehype drops definitions without a reference, but a source may need them. */
-  function keepDefinitions(root: Node) {
-    const called = new Set<string>();
-    visit(root, (node) => {
-      if (node.type === "footnoteDefinition") shared.add(node.identifier!);
-      if (node.type === "footnoteReference") called.add(node.identifier!);
-    });
-    const children = [...shared]
-      .filter((identifier) => !called.has(identifier))
-      .map((identifier) => ({ type: "footnoteReference", identifier, label: identifier }));
-    if (children.length > 0) {
-      root.children?.push({
-        type: "paragraph",
-        data: { hProperties: { [KEEP]: true } },
-        children,
-      });
-    }
-  }
-
-  /** remark-gfm leaves `[^name]` as text when the document does not define it. */
-  function shareReferences(parent: Node, source: string) {
-    if (!parent.children) return;
-    parent.children = parent.children.flatMap((node) => {
-      if (node.type !== "text") {
-        shareReferences(node, source);
-        return [node];
-      }
-      const value = node.value ?? "";
-      const matches = [...value.matchAll(/\[\^([^\]\s]+)\]/g)];
-      // The text has lost its escapes: `\[^name]` in the source stays text.
-      const raw = source.slice(node.position?.start.offset, node.position?.end.offset);
-      const written = [...raw.matchAll(/(\\?)\[(\\?)\^[^\]\s]+?(\\?)\]/g)];
-      if (matches.length !== written.length) return [node];
-
-      const nodes: Node[] = [];
-      let end = 0;
-      for (const [index, match] of matches.entries()) {
-        const label = match[1];
-        const identifier = label.toLowerCase();
-        if (written[index].slice(1).some(Boolean) || !shared.has(identifier)) continue;
-        if (match.index > end) nodes.push({ type: "text", value: value.slice(end, match.index) });
-        nodes.push({ type: "footnoteReference", identifier, label });
-        end = match.index + match[0].length;
-      }
-      if (end === 0) return [node];
-      if (end < value.length) nodes.push({ type: "text", value: value.slice(end) });
-      return nodes;
-    });
-  }
-
   function rehypeCollectFootnotes() {
     return (tree: object, file: object): undefined => {
       const root = tree as Node;
-      const prefix = getZonePrefix(file);
-      removeSections(root);
+      /** Definition ID in this document -> ID of its entry. */
+      const entryOf = new Map<string, string>();
+      removeSections(root, entryOf);
       visit(root, (node) => {
         if (!isReference(node)) return;
-        // No definition in this document: a shared one, with the root's ID.
-        if (!definitions.has(targetOf(node))) {
-          node.properties!.href = `#${targetOf(node).slice(prefix.length)}`;
-        }
+        const id = entryOf.get(targetOf(node))!;
+        node.properties!.href = `#${id}`;
         node.properties!.ariaDescribedBy = [LABEL_ID];
-        node.children = [element("mdxJsxTextElement", "FootnoteNumber", targetOf(node))];
+        node.children = [element("mdxJsxTextElement", "FootnoteNumber", id)];
       });
       // The sources are not compiled yet, so the placeholder decides what to render.
       if (!isSource(file)) root.children?.push(element("mdxJsxFlowElement", PLACEHOLDER));
     };
   }
 
-  function removeSections(parent: Node) {
+  function removeSections(parent: Node, entryOf: Map<string, string>) {
     parent.children = parent.children?.filter((node) => {
-      if (node.properties && KEEP in node.properties) return false;
       if (!isSection(node)) {
-        if (node.children) removeSections(node);
+        if (node.children) removeSections(node, entryOf);
         return true;
       }
       model ??= node;
@@ -162,7 +89,12 @@ export function createMergedFootnotes() {
         if (item.tagName !== "li") continue;
         const id = String(item.properties?.id);
         assertStatic(item, id);
-        definitions.set(id, item);
+        const content = contentOf(item);
+        if (!entries.has(content)) {
+          entries.set(content, id);
+          definitions.set(id, item);
+        }
+        entryOf.set(id, entries.get(content)!);
       }
       return false;
     });
@@ -170,7 +102,7 @@ export function createMergedFootnotes() {
 
   function rehypeNumberFootnotes() {
     // A structural tree type: operateOnlyInComposedAst needs a node, not `object`.
-    return (tree: Tree): undefined => {
+    return (tree: Node): undefined => {
       visit(tree, (node) => {
         if (!isReference(node)) return;
         const id = targetOf(node);
@@ -245,7 +177,6 @@ export function createMergedFootnotes() {
   }
 
   return {
-    remarkSharedFootnotes,
     rehypeCollectFootnotes,
     rehypeNumberFootnotes,
     withFootnotes,
@@ -266,11 +197,42 @@ function visit(node: Node, visitor: (node: Node) => void) {
   for (const child of node.children ?? []) visit(child, visitor);
 }
 
+/**
+ * What the reader sees of a definition, as a comparable string. Case, quotes,
+ * dashes, markup and link targets count. IDs, backlinks, the Markdown notation
+ * (`*a*` or `_a_`), line breaks and the Unicode form of a letter do not.
+ */
+function contentOf(item: Node): string {
+  return (
+    serialize(item, false)
+      .normalize("NFC")
+      // Backlinks are separated from the text by a space.
+      .replace(/[\t\n\r ]+(?=(?:<\/[^>]+>[\t\n\r ]*)*$)/g, "")
+  );
+}
+
+function serialize(node: Node, preformatted: boolean): string {
+  if (node.type === "text") {
+    const value = preformatted
+      ? (node.value ?? "")
+      : (node.value ?? "").replace(/[\t\n\r ]+/g, " ");
+    return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+  }
+  if (isBackReference(node)) return "";
+  const properties = Object.entries(node.properties ?? {})
+    .filter(([name]) => name !== "id")
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  const children = (node.children ?? [])
+    .map((child) => serialize(child, preformatted || node.tagName === "pre"))
+    .join("");
+  return `<${node.tagName} ${JSON.stringify(properties)}>${children}</${node.tagName}>`;
+}
+
 function assertStatic(item: Node, id: string) {
   visit(item, (node) => {
     if (node.type.startsWith("mdx") || isReference(node)) {
       throw new Error(
-        `[merged-footnotes] Footnote "${id}" contains ${
+        `[rehype-merged-footnotes] Footnote "${id}" contains ${
           isReference(node) ? "a footnote reference" : "an MDX expression or JSX"
         }. Merged footnotes must be static Markdown.`,
       );

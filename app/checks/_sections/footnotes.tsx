@@ -5,7 +5,7 @@ import rehypeFlexibleToc from "rehype-flexible-toc";
 import { components } from "@/components/mdx";
 import { readToc } from "@/components/toc";
 import { getZonePrefix } from "@/lib/document-prefix";
-import { createMergedFootnotes } from "@/lib/merged-footnotes";
+import { createMergedFootnotes } from "@/lib/rehype-merged-footnotes";
 import { rehypeZoneFootnotes } from "@/lib/rehype-zone-footnotes";
 import { Check, CheckGroup, Outcome } from "../_components/check";
 
@@ -24,7 +24,7 @@ async function evaluateMerged(source: string, sources: Record<string, string>) {
       vfileDataIntoScope: "toc",
       mdxOptions: {
         baseUrl: `${BASE}root.mdx`,
-        remarkPlugins: [remarkGfm, footnotes.remarkSharedFootnotes],
+        remarkPlugins: [remarkGfm],
         rehypePlugins: [
           [rehypeFlexibleSlug, { prefix: getZonePrefix }],
           rehypeZoneFootnotes,
@@ -59,6 +59,9 @@ import Bad from "./Bad.mdx";
 }
 
 export async function FootnotesChecks() {
+  // The root has no footnote. Note occurs twice. Aside and Box define the same
+  // text under different names, text that differs only in case, and the same
+  // emphasis written as *x* and _x_ with a line break in one of them.
   const merged = await evaluateMerged(
     `# Merged root
 
@@ -66,7 +69,7 @@ import Note from "./Note.mdx";
 import Aside from "./Aside.mdx";
 import Box from "./Box.mdx";
 
-Root text without footnote references.
+Root text without footnotes.
 
 <Note />
 
@@ -74,15 +77,23 @@ Root text without footnote references.
 
 <Note />
 
-<Box />
-
-[^shared]: Shared root definition.`,
+<Box />`,
     {
       [`${BASE}Note.mdx`]: "## Note\n\nNote text.[^n]\n\n[^n]: Note definition.",
-      [`${BASE}Aside.mdx`]:
-        "## Aside\n\nAside text.[^a] Again.[^b] Shared.[^shared]\n\n[^a]: Aside first.\n\n[^b]: Aside second.",
-      // No heading, so the composed TOC stays the same as without Box.
-      [`${BASE}Box.mdx`]: "Box text.[^shared]",
+      [`${BASE}Aside.mdx`]: [
+        "## Aside",
+        "Aside text.[^a] Case.[^lower] Style.[^star]",
+        "[^a]: Same text in two sources.",
+        "[^lower]: case matters.",
+        "[^star]: An *emphasized*\nword.",
+      ].join("\n\n"),
+      // No heading, so the composed TOC lists Note, Aside and Note only.
+      [`${BASE}Box.mdx`]: [
+        "Box text.[^b] Case.[^upper] Style.[^under]",
+        "[^b]: Same text in two sources.",
+        "[^upper]: Case matters.",
+        "[^under]: An _emphasized_ word.",
+      ].join("\n\n"),
     },
   );
 
@@ -95,7 +106,7 @@ import Loose from "./Loose.mdx";
 <Loose />
 
 [^shared]: Unused root definition.`,
-    { [`${BASE}Loose.mdx`]: "Loose [^nobody] and \\[^shared] stay text." },
+    { [`${BASE}Loose.mdx`]: "Loose [^nobody], [^shared] and \\[^shared] stay text." },
   );
 
   const none = await evaluateMerged(
@@ -115,34 +126,35 @@ import Plain from "./Plain.mdx";
   );
 
   const error = (kind: string) =>
-    `[merged-footnotes] Footnote "bad-user-content-fn-bad" contains ${kind}. Merged footnotes must be static Markdown.`;
+    `[rehype-merged-footnotes] Footnote "bad-user-content-fn-bad" contains ${kind}. Merged footnotes must be static Markdown.`;
 
   return (
     <CheckGroup
       id="footnotes"
-      title="Merged footnotes · lib/merged-footnotes.ts"
+      title="Merged footnotes · lib/rehype-merged-footnotes.ts"
       description={
         <>
           SICF + CAST with <code>rehypeZoneFootnotes</code> and{" "}
           <code>createMergedFootnotes()</code> (one instance per{" "}
           <code>evaluate()</code>): the footnotes of every composed document are
-          gathered in one &quot;Footnotes&quot; section of the root document. A
-          source without its own definition of a name shares the root&apos;s.
-          Only the first card renders footnotes, so their IDs (and the single{" "}
+          gathered in one &quot;Footnotes&quot; section of the root document.
+          Every document uses its own definitions; identical ones are one
+          entry. Only the first card renders footnotes, so their IDs (and the single{" "}
           <code>footnote-label</code>) stay unique on this page.
         </>
       }
     >
       <Check
         id="footnotes-generated-section"
-        title="A root without footnote references gets the merged section"
-        tests="The root references no footnote; Note (twice) and Aside have their own. Aside and Box reference [^shared], which only the root defines: one entry with two backlinks. One section is generated at the end, numbered in reading order, and the composed TOC ends with it."
-        setup={<code>{"Root → Note, Aside, Note, Box · root defines [^shared] only"}</code>}
+        title="Identical definitions are one entry in the generated section"
+        tests="The root has no footnote. The two Note occurrences, and Aside and Box with the same text under different names, give one entry each; *x* and _x_ with a line break in one also give one entry; definitions that differ only in case give two. One section is generated at the end, numbered in reading order, and the composed TOC ends with it."
+        setup={<code>{"Root → Note, Aside, Note, Box · no [^…] in the root"}</code>}
         expected={[
           "Note definition.",
-          "Aside first.",
-          "Aside second.",
-          "Shared root definition.",
+          "Same text in two sources.",
+          "case matters.",
+          "Case matters.",
+          "An emphasized word.",
           "TOC: #note-note | #aside-aside | #note-1-note | #footnote-label",
         ]}
       >
@@ -161,10 +173,10 @@ import Plain from "./Plain.mdx";
       </Check>
       <Check
         id="footnotes-unbound"
-        title="Undefined and escaped names stay text"
-        tests="[^nobody] has no definition anywhere, and \[^shared] is escaped although the root defines shared: both stay text as in GFM, and without a real reference there is no section."
-        setup={<code>{"Loose [^nobody] and \\[^shared] · root defines [^shared]"}</code>}
-        expected={["Loose [^nobody] and [^shared] stay text.", "TOC: (empty)"]}
+        title="References without a definition in their own file stay text"
+        tests="Loose defines nothing: [^nobody] and [^shared] stay text as in GFM, although the root defines shared, and so does the escaped \[^shared]. The root's definition has no reference of its own, so there is no section."
+        setup={<code>{"Loose [^nobody], [^shared] and \\[^shared] · root defines [^shared]"}</code>}
+        expected={["Loose [^nobody], [^shared] and [^shared] stay text.", "TOC: (empty)"]}
       >
         <Outcome result={loose} />
         <TocLine scope={loose.scope} />

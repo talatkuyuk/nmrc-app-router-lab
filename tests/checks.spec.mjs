@@ -88,21 +88,22 @@ const GROUPS = {
   footnotes: {
     "footnotes-generated-section": [
       "Note definition.",
-      "Aside first.",
-      "Aside second.",
-      "Shared root definition.",
+      "Same text in two sources.",
+      "case matters.",
+      "Case matters.",
+      "An emphasized word.",
       "TOC: #note-note | #aside-aside | #note-1-note | #footnote-label",
     ],
     "footnotes-none": ["Plain text.", "TOC: #plain-plain"],
-    "footnotes-unbound": ["Loose [^nobody] and [^shared] stay text.", "TOC: (empty)"],
+    "footnotes-unbound": ["Loose [^nobody], [^shared] and [^shared] stay text.", "TOC: (empty)"],
     "footnotes-expression": [
-      '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
+      '[rehype-merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
     ],
     "footnotes-jsx": [
-      '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
+      '[rehype-merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
     ],
     "footnotes-nested-reference": [
-      '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains a footnote reference. Merged footnotes must be static Markdown.',
+      '[rehype-merged-footnotes] Footnote "bad-user-content-fn-bad" contains a footnote reference. Merged footnotes must be static Markdown.',
     ],
   },
   csr: {
@@ -232,14 +233,16 @@ test.describe("details beyond text", () => {
     await expect(section).toHaveCount(1);
     await expect(page.locator('[id="footnote-label"]')).toHaveCount(1);
     await expect(section.locator("h2")).toHaveText("Footnotes");
-    // Aside and Box share the root's [^shared]: one number, one entry.
-    await expect(card.locator("a[data-footnote-ref]")).toHaveText(["1", "2", "3", "4", "5", "4"]);
+    // DOM order: Note, Aside (a, lower, star), Note, Box (b, upper, under).
+    // Identical definitions share a number; "case" and "Case" do not.
+    await expect(card.locator("a[data-footnote-ref]")).toHaveText(["1", "2", "3", "4", "1", "2", "5", "4"]);
     await expect(section.locator("ol > li")).toHaveText([
-      /^\s*Note definition/,
-      /^\s*Aside first/,
-      /^\s*Aside second/,
-      /^\s*Shared root definition/,
-      /^\s*Note definition/,
+      /^\s*Note definition\./,
+      /^\s*Same text in two sources\./,
+      /^\s*case matters\./,
+      // The entry keeps the first definition: Aside's, with its line break.
+      /^\s*An emphasized\s+word\./,
+      /^\s*Case matters\./,
     ]);
     // The section is the last rendered content before the TOC line.
     const last = await card.evaluate((actual) => {
@@ -261,7 +264,7 @@ test.describe("details beyond text", () => {
     const describedBy = await card
       .locator("a[data-footnote-ref]")
       .evaluateAll((links) => links.map((link) => link.getAttribute("aria-describedby")));
-    expect(targets).toHaveLength(12);
+    expect(targets).toHaveLength(16);
     for (const id of [...targets, ...describedBy]) {
       await expect(page.locator(`[id="${id}"]`), `#${id}`).toHaveCount(1);
     }
@@ -269,37 +272,61 @@ test.describe("details beyond text", () => {
 
   test("footnotes: a reference and its backlink round-trip", async ({ page }) => {
     const card = page.getByTestId("footnotes-generated-section").locator("[data-actual]");
-    await card.locator('[id="aside-user-content-fnref-b"]').click();
-    await expect(page).toHaveURL(/#aside-user-content-fn-b$/);
-    await expect(page.locator(":target")).toHaveText(/^\s*Aside second/);
-    await card.locator('a[data-footnote-backref][href="#aside-user-content-fnref-b"]').click();
-    await expect(page).toHaveURL(/#aside-user-content-fnref-b$/);
-    await expect(page.locator(":target")).toHaveAttribute("id", "aside-user-content-fnref-b");
+    // Box's [^b] lands on Aside's identical [^a] and returns by its own backlink.
+    await card.locator('[id="box-user-content-fnref-b"]').click();
+    await expect(page).toHaveURL(/#aside-user-content-fn-a$/);
+    await expect(page.locator(":target")).toHaveText(/^\s*Same text in two sources/);
+    await card.locator('a[data-footnote-backref][href="#box-user-content-fnref-b"]').click();
+    await expect(page).toHaveURL(/#box-user-content-fnref-b$/);
+    await expect(page.locator(":target")).toHaveAttribute("id", "box-user-content-fnref-b");
   });
 
-  test("footnotes: a root definition shared by two sources has one entry and two backlinks", async ({
+  test("footnotes: identical definitions are one entry with a backlink per reference", async ({
     page,
   }) => {
     const card = page.getByTestId("footnotes-generated-section").locator("[data-actual]");
-    await expect(card.locator("a[data-footnote-ref][href='#user-content-fn-shared']")).toHaveCount(2);
-    const shared = card.locator('[id="user-content-fn-shared"]');
-    await expect(shared).toHaveCount(1);
-    const backlinks = shared.locator("a[data-footnote-backref]");
-    expect(await backlinks.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual([
-      "#aside-user-content-fnref-shared",
-      "#box-user-content-fnref-shared",
+    const entries = card.locator("section[data-footnotes] ol > li");
+    const backlinksOf = (index) =>
+      entries
+        .nth(index)
+        .locator("a[data-footnote-backref]")
+        .evaluateAll((links) => links.map((link) => [link.getAttribute("href"), link.getAttribute("aria-label")]));
+
+    expect(await entries.evaluateAll((items) => items.map((item) => item.id))).toEqual([
+      "note-user-content-fn-n",
+      "aside-user-content-fn-a",
+      "aside-user-content-fn-lower",
+      "aside-user-content-fn-star",
+      "box-user-content-fn-upper",
     ]);
-    expect(await backlinks.evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")))).toEqual([
-      "Back to reference 4",
-      "Back to reference 4-2",
+    // A source used twice.
+    expect(await backlinksOf(0)).toEqual([
+      ["#note-user-content-fnref-n", "Back to reference 1"],
+      ["#note-1-user-content-fnref-n", "Back to reference 1-2"],
     ]);
+    // The same text under different names in two sources.
+    expect(await backlinksOf(1)).toEqual([
+      ["#aside-user-content-fnref-a", "Back to reference 2"],
+      ["#box-user-content-fnref-b", "Back to reference 2-2"],
+    ]);
+    // Case counts: two entries.
+    expect(await backlinksOf(2)).toEqual([["#aside-user-content-fnref-lower", "Back to reference 3"]]);
+    expect(await backlinksOf(4)).toEqual([["#box-user-content-fnref-upper", "Back to reference 5"]]);
+    // *x* and _x_, with and without a line break: one entry.
+    expect(await backlinksOf(3)).toEqual([
+      ["#aside-user-content-fnref-star", "Back to reference 4"],
+      ["#box-user-content-fnref-under", "Back to reference 4-2"],
+    ]);
+    await expect(entries.nth(3).locator("em")).toHaveText("emphasized");
   });
 
-  test("footnotes: undefined and escaped names stay text without a section", async ({ page }) => {
+  test("footnotes: references without a definition in their own file stay text", async ({ page }) => {
     const card = page.getByTestId("footnotes-unbound");
     await expect(card.locator("section[data-footnotes]")).toHaveCount(0);
     await expect(card.locator("a[data-footnote-ref]")).toHaveCount(0);
-    await expect(card.locator("[data-actual]")).toContainText("Loose [^nobody] and [^shared] stay text.");
+    await expect(card.locator("[data-actual]")).toContainText(
+      "Loose [^nobody], [^shared] and [^shared] stay text.",
+    );
   });
 
   test("footnotes: no footnotes anywhere renders no section and no TOC entry", async ({ page }) => {
