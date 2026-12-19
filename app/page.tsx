@@ -76,6 +76,15 @@ export default function Page() {
       </section>
       <section className="panel">
         <h2>
+          <Link href="/footnotes-raw-glob">Footnotes</Link>
+        </h2>
+        <p>
+          Default GFM footnotes in composed raw MDX, under SICF and SCF, with and
+          without CAST, with a browser report of every footnote link.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>
           <Link href="/checks">Additional checks</Link>
         </h2>
         <p>

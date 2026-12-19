@@ -11,8 +11,9 @@ const rscDirectory = fileURLToPath(
   new URL("./content/precompiled/partials/", import.meta.url),
 );
 
-const rawDirectory = fileURLToPath(
-  new URL("./content/runtime/partials/", import.meta.url),
+// Raw partials that lib/*-partials.ts discover and register as `sources`.
+const rawDirectories = ["./content/runtime/partials/", "./content/runtime/footnotes/partials/"].map(
+  (directory) => fileURLToPath(new URL(directory, import.meta.url)),
 );
 
 // Standalone output is opt-in so `next start` keeps working for the main suites.
@@ -58,18 +59,18 @@ const nextConfig = {
         webpack(config, { isServer, webpack }) {
           config.module.rules.push({
             test: /\.mdx$/,
-            include: rawDirectory,
+            include: rawDirectories,
             type: "asset/source",
           });
 
-          config.plugins.push(
-            new webpack.NormalModuleReplacementPlugin(
-              /[/\\]lib[/\\]raw-partials\.ts$/,
-              fileURLToPath(
-                new URL("./lib/raw-partials.webpack.ts", import.meta.url),
+          for (const name of ["raw-partials", "footnote-partials"]) {
+            config.plugins.push(
+              new webpack.NormalModuleReplacementPlugin(
+                new RegExp(`[/\\\\]lib[/\\\\]${name}\\.ts$`),
+                fileURLToPath(new URL(`./lib/${name}.webpack.ts`, import.meta.url)),
               ),
-            ),
-          );
+            );
+          }
 
           if (isServer) {
             config.module.rules.push({

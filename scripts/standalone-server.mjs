@@ -10,9 +10,14 @@
 //   NMRC_STANDALONE_DIR  target directory (default: a new directory in the OS
 //                        temp directory). It must be outside the project.
 //   PORT                 port for server.js (default 3216)
+//   NMRC_STANDALONE_KEEP set to 1 to keep the copy after the server stops
+//
+// The copy is removed when the server stops. Playwright stops it with SIGTERM
+// (`gracefulShutdown` in playwright.config.mjs), which gives this script time
+// to remove the directory before exiting.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, isAbsolute } from "node:path";
@@ -73,6 +78,21 @@ if (requested) {
 } else {
   target = await mkdtemp(join(await realpath(tmpdir()), "nmrc-standalone-"));
 }
+const keep = process.env.NMRC_STANDALONE_KEEP === "1";
+let removed = false;
+/** Removes the copy this script created; synchronous so it also runs on exit. */
+function cleanUp() {
+  if (keep || removed) return;
+  removed = true;
+  // Never remove anything inside or above the project, whatever the path resolved to.
+  const fromProject = relative(project, target);
+  if (!fromProject.startsWith("..") || !relative(target, project).startsWith("..")) return;
+  rmSync(target, { recursive: true, force: true });
+  console.log(`[standalone-server] Removed ${target}`);
+}
+// Registered as soon as the directory exists, so a failed check below removes it too.
+process.on("exit", cleanUp);
+
 // Check again after resolving symlinks such as macOS /tmp -> /private/tmp.
 target = await realpath(target);
 checkLocation(target);
@@ -101,4 +121,7 @@ const server = spawn(
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => server.kill(signal));
 }
-server.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+// Stopping the server on request is a normal shutdown.
+server.on("exit", (code, signal) =>
+  process.exit(code ?? (signal === "SIGINT" || signal === "SIGTERM" ? 0 : 1)),
+);

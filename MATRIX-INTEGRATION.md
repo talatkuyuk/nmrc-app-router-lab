@@ -10,7 +10,7 @@ The app can be validated independently without modifying the original 12 consume
   "kind": "app",
   "react": 19,
   "next": 16,
-  "routes": ["/mrf-with-loader", "/mrf-evaluated-module", "/scf-raw", "/scf-raw-glob", "/sicf-raw", "/sicf-raw-glob", "/native-fallback", "/checks"],
+  "routes": ["/mrf-with-loader", "/mrf-evaluated-module", "/scf-raw", "/scf-raw-glob", "/sicf-raw", "/sicf-raw-glob", "/native-fallback", "/footnotes-raw-glob", "/checks"],
   "reactVersion": "19.3.1",
   "suite": "module-resolution"
 }
@@ -34,7 +34,7 @@ else { const { browserTest } = await import("./browser.mjs"); await browserTest(
 
 The new app will use its own Playwright configuration and report directory. The root manager still records pass/fail in its summary; the existing browser harness is unchanged. Webpack remains a separate explicit `npm run validate:webpack` inside the new app. No root dependency change is needed.
 
-4. Update the root README's matrix and test counts, explaining that this dedicated suite has a different fixture and Playwright path. The other consumers keep their existing exact NMRC versions unless deliberately updated.
+4. Update the root README's matrix and test counts, explaining that this dedicated suite has a different fixture and Playwright path. The other consumers keep their existing exact NMRC versions unless deliberately updated. This app declares caret ranges (`^`); `scripts/manage.mjs` accepts an exact pin or a caret range in `assertInstalled`, and `update-nmrc` keeps the caret for a consumer that already declares NMRC with one.
 
 5. From the repository root:
 

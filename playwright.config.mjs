@@ -29,6 +29,8 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 90_000,
+    // SIGTERM instead of SIGKILL, so the standalone script can remove its copy.
+    ...(deployment === "standalone" && { gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 } }),
     env: {
       NEXT_TELEMETRY_DISABLED: "1",
       NMRC_DEPLOYMENT: deployment,

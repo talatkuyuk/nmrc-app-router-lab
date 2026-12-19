@@ -1,0 +1,23 @@
+---
+title: Understanding footnotes in composed MDX
+---
+
+import Introduction from "./partials/Introduction.mdx";
+import Disclaimer from "./partials/Disclaimer.mdx";
+import Note from "./partials/Note.mdx";
+
+# {frontmatter.title}
+
+<Introduction />
+
+## Article content
+
+This article is marked as <Badge>Featured</Badge>.
+
+The article is about **footnotes**.[^info]
+
+<Disclaimer />
+
+<Note />
+
+[^info]: Article footnote: every document defines its own `[^info]`.
