@@ -22,7 +22,7 @@ Production Turbopack: `npm run build && npm start`.
 
 Webpack (macOS/Linux): `npm run validate:webpack` or `npm run dev:webpack`. The Webpack scripts select the separate loader configuration using `NMRC_BUNDLER=webpack`. The scoped `react-server` resolver rule for precompiled RSC MDX follows the existing NMRC Webpack tutorial. For the `-raw-glob` routes, Webpack loads `content/runtime/partials/*.mdx` as `asset/source` and swaps `lib/raw-partials.ts` (Turbopack `import.meta.glob`) for `lib/raw-partials.webpack.ts` (`import.meta.webpackContext`). Both `/scf-raw-glob` and `/sicf-raw-glob` use it.
 
-Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 202 browser tests (101 per browser mode), organized as:
+Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 180 browser tests (90 per browser mode), organized as:
 
 | File | Covers |
 | --- | --- |
@@ -32,7 +32,7 @@ Playwright runs against a production build, with and without JavaScript, on port
 | `tests/headings.spec.mjs` | 👉 on the `:target` heading without layout shift, duplicated-ID targeting, `#id` hover tooltips |
 | `tests/checks.spec.mjs` | Every `/checks` card, grouped by feature, plus style/count/hydration details |
 | `tests/native-fallback.spec.mjs` | Every `/native-fallback` probe; expectations depend on the deployment and the build (see below) |
-| `tests/footnotes.spec.mjs` | Baseline GFM footnote markup, heading IDs, composed TOC and the browser report in the four `/footnotes-raw-glob` variants |
+| `tests/footnotes.spec.mjs` | The merged footnote section, reading-order numbers, zone-prefixed IDs, unique targets, own-document definitions, a clicked reference/backlink round trip, the TOC and the browser report on `/footnotes-raw-glob` |
 
  `npm run test:built` tests the current production build without rebuilding. `npm run validate` runs strict package and app typechecks, build, then browser tests. Apart from the `/footnotes-raw-glob` report, which is computed in the browser, the app contains no client-side feature requiring interactivity; the enabled-JS project checks the same rendered result and browser errors, not a separate hydration-state contract.
 
@@ -59,7 +59,7 @@ Since beta.5 every RSC composition feature is opt-in, and a registry supplied wi
 | `/sicf-raw-glob`        | SICF + CAST + MRF | Bundler-discovered raw strings; `date-fns` in `modules`      | `operateOnlyInComposedAst(rehype-flexible-toc)`: every occurrence, existing IDs |
 | `/checks`               | per card          | See below                                                    | —                                                                               |
 | `/native-fallback`      | MRF, SCF, SICF    | `@registry/greeting`; everything else is a native `import()` | —                                                                               |
-| `/footnotes-raw-glob`   | SICF or SCF, CAST on or off | Bundler-discovered raw strings from `content/runtime/footnotes/partials` | `operateOnlyInComposedAst(rehype-flexible-toc)` when CAST is on   |
+| `/footnotes-raw-glob`   | SICF + CAST       | Bundler-discovered raw strings from `content/runtime/footnotes/partials`; zone-prefixed footnotes merged into the root section | `operateOnlyInComposedAst(rehype-flexible-toc)`: article headings, then one "Footnotes" |
 
 Route names start with the composition feature they exercise: `mrf-` for the module resolution feature (a namespace from the `@next/mdx` loader, or the `result.mod` of a manually evaluated module), `scf-` for the source composition feature and `sicf-` for the source instance composition feature (beta.6). Each `sicf-` route uses the same plugins as its `scf-` counterpart, so the only difference is the composition feature: `/sicf-raw` uses `remark-flexible-toc` + `rehype-flexible-slug`, `/sicf-raw-glob` uses `rehype-flexible-slug` + `rehype-flexible-toc`. Both `-raw-glob` routes share the bundler discovery in `lib/raw-partials.ts`; `/footnotes-raw-glob` discovers its own content with `lib/footnote-partials.ts` (Webpack: `lib/footnote-partials.webpack.ts`).
 
@@ -95,20 +95,25 @@ Duplicate `plugin-probe` IDs in the mixed card are intentional: ordinary plugins
 
 `src/public-types.tsx` is a strict declaration probe for the package's public entry points, including the `Sources` type, feature flags, CAST helpers and the beta.6 `getSourceZone` / `SourceZone`.
 
-## Footnotes (GFM baseline)
+## Merged footnotes
 
-`/footnotes-raw-glob` uses the plugins of `/sicf-raw-glob` plus the default GFM footnotes of `remark-gfm`, with no footnote plugin. `?variant=` selects `sicf-cast` (default), `sicf`, `scf-cast` or `scf`, so one request renders one document and IDs from different variants never share a DOM. With CAST off, `rehype-flexible-toc` is left out because a CAST wrapper without `enableComposedAst` is a configuration error.
+`/footnotes-raw-glob` uses SICF + CAST and the plugins of `/sicf-raw-glob`, plus GFM footnotes from `remark-gfm`, `lib/rehype-zone-footnotes.ts` and `lib/merged-footnotes.ts`. `content/runtime/footnotes/article.mdx` imports Introduction, Disclaimer and Note; Introduction and Disclaimer import Note too. Every document defines a different `[^info]`, and Note references its own twice.
 
-`content/runtime/footnotes/article.mdx` imports Introduction, Disclaimer and Note; Introduction and Disclaimer import Note too. Every document defines a different `[^info]`, and Note references its own twice. Observed in all four variants:
+Why it is needed: with default GFM footnotes, every compiled document renders its own `<section data-footnotes>` with the same IDs (`user-content-fn-info`, `user-content-fnref-info`, `footnote-label`) and numbers its footnotes from 1. Every reference then leads to the first definition on the page, every `aria-describedby` points to a label that exists six times, and the composed TOC lists six "Footnotes" labels. `remarkRehypeOptions.clobberPrefix` cannot help: it accepts only one string for every document, and `footnote-label` is hardcoded in `mdast-util-to-hast` (upstream request: [syntax-tree/mdast-util-to-hast#78](https://github.com/syntax-tree/mdast-util-to-hast/issues/78)). Three plugins fix this without NMRC changes:
 
-- Every compiled document renders its own `<section data-footnotes>`: six sections, each numbered from 1.
-- The footnote IDs are the same in every document: `user-content-fn-info` ×6, `user-content-fnref-info` ×6, `user-content-fnref-info-2` ×3 and `footnote-label` ×6. A zone prefix on headings does not reach them.
-- Every reference links to `#user-content-fn-info`, so a browser always lands on the first one: Note's definition inside Introduction. Only Note-in-Introduction's two references reach their own definition. Introduction's reference round-trips through Note's backlink, which is coincidental.
-- Every `aria-describedby` points to `footnote-label`, which exists six times.
-- The composed TOC (CAST variants) lists each footnote label as a "Footnotes" entry: six entries, all linking to `#footnote-label`.
-- SICF and SCF differ only in heading IDs: zone prefixes under SICF (also without CAST), one shared `note-` prefix under SCF + CAST, and no prefix under SCF without CAST.
+- `rehypeZoneFootnotes` (ordinary plugin, once per document) prefixes footnote IDs and their links with the zone of the occurrence (`getSourceZone`), for example `note-1-user-content-fn-info`. The root document has no zone and keeps the default IDs.
+- `rehypeCollectFootnotes` (ordinary plugin) removes the footnote sections of the sources and keeps their definitions. The root document's section stays as the single "Footnotes" section, and every `aria-describedby` points to its `footnote-label`.
+- `rehypeNumberFootnotes` (inside `operateOnlyInComposedAst`) numbers the definitions in reading order, which only the composed tree has. `withFootnotes(components)` adds the components that render these numbers and the merged list (with `hast-util-to-jsx-runtime`, a direct dependency for that reason). `createMergedFootnotes()` runs once per request, inside the page.
 
-The browser report under the article lists every reference, its targets, what it resolves to, whether it reaches its own definition and whether a backlink returns to it.
+Result: one "Footnotes" section after the article, numbered 1–6 in reading order, all IDs unique, every footnote link and `aria-describedby` with exactly one target, every reference leading to the definition of its own document and backlinks returning to it. The TOC lists the six article headings, then "Footnotes" once.
+
+Limits:
+
+- Definitions are rendered outside their own document, so they must be static Markdown. MDX expressions, JSX or footnote references inside a definition throw an error that names the footnote.
+- When the sources have footnotes, the root document needs at least one footnote of its own, because its section is where they are gathered. Otherwise evaluation throws.
+- A source used several times lists its footnote once per occurrence (Note's appears three times, as 2, 5 and 6).
+
+The browser report under the article lists every reference, its targets, what it resolves to and whether a backlink returns to it.
 
 ## Native module import fallback
 
@@ -139,4 +144,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 202 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 180 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
