@@ -24,7 +24,7 @@ async function evaluateMerged(source: string, sources: Record<string, string>) {
       vfileDataIntoScope: "toc",
       mdxOptions: {
         baseUrl: `${BASE}root.mdx`,
-        remarkPlugins: [remarkGfm],
+        remarkPlugins: [remarkGfm, footnotes.remarkSharedFootnotes],
         rehypePlugins: [
           [rehypeFlexibleSlug, { prefix: getZonePrefix }],
           rehypeZoneFootnotes,
@@ -64,19 +64,38 @@ export async function FootnotesChecks() {
 
 import Note from "./Note.mdx";
 import Aside from "./Aside.mdx";
+import Box from "./Box.mdx";
 
-Root text without footnotes.
+Root text without footnote references.
 
 <Note />
 
 <Aside />
 
-<Note />`,
+<Note />
+
+<Box />
+
+[^shared]: Shared root definition.`,
     {
       [`${BASE}Note.mdx`]: "## Note\n\nNote text.[^n]\n\n[^n]: Note definition.",
       [`${BASE}Aside.mdx`]:
-        "## Aside\n\nAside text.[^a] Again.[^b]\n\n[^a]: Aside first.\n\n[^b]: Aside second.",
+        "## Aside\n\nAside text.[^a] Again.[^b] Shared.[^shared]\n\n[^a]: Aside first.\n\n[^b]: Aside second.",
+      // No heading, so the composed TOC stays the same as without Box.
+      [`${BASE}Box.mdx`]: "Box text.[^shared]",
     },
+  );
+
+  // The root defines `shared` without referencing it; Loose defines nothing.
+  const loose = await evaluateMerged(
+    `# Loose root
+
+import Loose from "./Loose.mdx";
+
+<Loose />
+
+[^shared]: Unused root definition.`,
+    { [`${BASE}Loose.mdx`]: "Loose [^nobody] and \\[^shared] stay text." },
   );
 
   const none = await evaluateMerged(
@@ -107,21 +126,23 @@ import Plain from "./Plain.mdx";
           SICF + CAST with <code>rehypeZoneFootnotes</code> and{" "}
           <code>createMergedFootnotes()</code> (one instance per{" "}
           <code>evaluate()</code>): the footnotes of every composed document are
-          gathered in one &quot;Footnotes&quot; section of the root document.
-          Only the first card renders footnotes, so their IDs stay unique on
-          this page.
+          gathered in one &quot;Footnotes&quot; section of the root document. A
+          source without its own definition of a name shares the root&apos;s.
+          Only the first card renders footnotes, so their IDs (and the single{" "}
+          <code>footnote-label</code>) stay unique on this page.
         </>
       }
     >
       <Check
         id="footnotes-generated-section"
-        title="A root without footnotes gets the merged section"
-        tests="The root has no footnote of its own; Note (twice) and Aside have. One section is generated at the end, numbered in reading order, and the composed TOC ends with it."
-        setup={<code>{"Root → Note, Aside, Note · no [^…] in the root"}</code>}
+        title="A root without footnote references gets the merged section"
+        tests="The root references no footnote; Note (twice) and Aside have their own. Aside and Box reference [^shared], which only the root defines: one entry with two backlinks. One section is generated at the end, numbered in reading order, and the composed TOC ends with it."
+        setup={<code>{"Root → Note, Aside, Note, Box · root defines [^shared] only"}</code>}
         expected={[
           "Note definition.",
           "Aside first.",
           "Aside second.",
+          "Shared root definition.",
           "TOC: #note-note | #aside-aside | #note-1-note | #footnote-label",
         ]}
       >
@@ -137,6 +158,16 @@ import Plain from "./Plain.mdx";
       >
         <Outcome result={none} />
         <TocLine scope={none.scope} />
+      </Check>
+      <Check
+        id="footnotes-unbound"
+        title="Undefined and escaped names stay text"
+        tests="[^nobody] has no definition anywhere, and \[^shared] is escaped although the root defines shared: both stay text as in GFM, and without a real reference there is no section."
+        setup={<code>{"Loose [^nobody] and \\[^shared] · root defines [^shared]"}</code>}
+        expected={["Loose [^nobody] and [^shared] stay text.", "TOC: (empty)"]}
+      >
+        <Outcome result={loose} />
+        <TocLine scope={loose.scope} />
       </Check>
       <Check
         id="footnotes-expression"

@@ -39,12 +39,14 @@ export default async function Page() {
       vfileDataIntoScope: "toc",
       mdxOptions: {
         baseUrl: "https://example.com/content/footnotes/article.mdx",
-        // GFM footnotes, gathered in the root document's own section:
-        // rehypeZoneFootnotes makes every ID unique per occurrence (ordinary
-        // plugin, once per document); rehypeCollectFootnotes moves the
-        // definitions out of the sources; rehypeNumberFootnotes numbers them
-        // in reading order, which only the composed tree has.
-        remarkPlugins: [remarkGfm],
+        // GFM footnotes, gathered in one section at the end of the root:
+        // remarkSharedFootnotes lets a source use the root's definition of a
+        // name it does not define; rehypeZoneFootnotes makes every ID unique
+        // per occurrence (ordinary plugin, once per document);
+        // rehypeCollectFootnotes takes the definitions out of every document;
+        // rehypeNumberFootnotes numbers them in reading order, which only the
+        // composed tree has.
+        remarkPlugins: [remarkGfm, footnotes.remarkSharedFootnotes],
         rehypePlugins: [
           [rehypeFlexibleSlug, { prefix: getZonePrefix }],
           rehypeZoneFootnotes,
@@ -62,15 +64,16 @@ export default async function Page() {
       <p className="kicker">Footnotes · automatic raw MDX discovery · SICF + CAST</p>
       <section className="panel explain" data-testid="explain">
         The plugins of <code>/sicf-raw-glob</code> plus GFM footnotes from{" "}
-        <code>remark-gfm</code>. Article, Introduction, Disclaimer and Note each
-        define a different <code>[^info]</code>; Note references it twice and
-        occurs three times. <code>rehypeZoneFootnotes</code> prefixes every
-        footnote ID, link and <code>aria-describedby</code> with the zone of its
-        occurrence (<code>note-1-user-content-fn-info</code>), so each one is
-        unique. <code>lib/merged-footnotes.ts</code> then gathers all
-        definitions in the root document&apos;s single &quot;Footnotes&quot;
-        section, numbered in reading order across documents. The report below
-        resolves every footnote link the way a browser does.
+        <code>remark-gfm</code>. Every document references <code>[^info]</code>.
+        Introduction and Disclaimer have no definition of their own, so they
+        share the Article&apos;s note. Note defines its own, references it twice
+        and occurs three times. <code>rehypeZoneFootnotes</code> prefixes the IDs
+        of each occurrence (<code>note-1-user-content-fn-info</code>), so each
+        one is unique. <code>lib/merged-footnotes.ts</code> gathers all
+        definitions in one &quot;Footnotes&quot; section, numbered in reading
+        order across documents; a shared note gets one backlink per
+        reference. The report below resolves every footnote link the way a
+        browser does.
       </section>
       <div className="layout">
         <article data-testid="footnotes-raw-glob">{result.content}</article>

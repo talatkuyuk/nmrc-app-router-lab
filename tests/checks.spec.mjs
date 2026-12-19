@@ -90,9 +90,11 @@ const GROUPS = {
       "Note definition.",
       "Aside first.",
       "Aside second.",
+      "Shared root definition.",
       "TOC: #note-note | #aside-aside | #note-1-note | #footnote-label",
     ],
     "footnotes-none": ["Plain text.", "TOC: #plain-plain"],
+    "footnotes-unbound": ["Loose [^nobody] and [^shared] stay text.", "TOC: (empty)"],
     "footnotes-expression": [
       '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
     ],
@@ -230,11 +232,13 @@ test.describe("details beyond text", () => {
     await expect(section).toHaveCount(1);
     await expect(page.locator('[id="footnote-label"]')).toHaveCount(1);
     await expect(section.locator("h2")).toHaveText("Footnotes");
-    await expect(card.locator("a[data-footnote-ref]")).toHaveText(["1", "2", "3", "4"]);
+    // Aside and Box share the root's [^shared]: one number, one entry.
+    await expect(card.locator("a[data-footnote-ref]")).toHaveText(["1", "2", "3", "4", "5", "4"]);
     await expect(section.locator("ol > li")).toHaveText([
       /^\s*Note definition/,
       /^\s*Aside first/,
       /^\s*Aside second/,
+      /^\s*Shared root definition/,
       /^\s*Note definition/,
     ]);
     // The section is the last rendered content before the TOC line.
@@ -257,7 +261,7 @@ test.describe("details beyond text", () => {
     const describedBy = await card
       .locator("a[data-footnote-ref]")
       .evaluateAll((links) => links.map((link) => link.getAttribute("aria-describedby")));
-    expect(targets).toHaveLength(8);
+    expect(targets).toHaveLength(12);
     for (const id of [...targets, ...describedBy]) {
       await expect(page.locator(`[id="${id}"]`), `#${id}`).toHaveCount(1);
     }
@@ -271,6 +275,31 @@ test.describe("details beyond text", () => {
     await card.locator('a[data-footnote-backref][href="#aside-user-content-fnref-b"]').click();
     await expect(page).toHaveURL(/#aside-user-content-fnref-b$/);
     await expect(page.locator(":target")).toHaveAttribute("id", "aside-user-content-fnref-b");
+  });
+
+  test("footnotes: a root definition shared by two sources has one entry and two backlinks", async ({
+    page,
+  }) => {
+    const card = page.getByTestId("footnotes-generated-section").locator("[data-actual]");
+    await expect(card.locator("a[data-footnote-ref][href='#user-content-fn-shared']")).toHaveCount(2);
+    const shared = card.locator('[id="user-content-fn-shared"]');
+    await expect(shared).toHaveCount(1);
+    const backlinks = shared.locator("a[data-footnote-backref]");
+    expect(await backlinks.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual([
+      "#aside-user-content-fnref-shared",
+      "#box-user-content-fnref-shared",
+    ]);
+    expect(await backlinks.evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")))).toEqual([
+      "Back to reference 4",
+      "Back to reference 4-2",
+    ]);
+  });
+
+  test("footnotes: undefined and escaped names stay text without a section", async ({ page }) => {
+    const card = page.getByTestId("footnotes-unbound");
+    await expect(card.locator("section[data-footnotes]")).toHaveCount(0);
+    await expect(card.locator("a[data-footnote-ref]")).toHaveCount(0);
+    await expect(card.locator("[data-actual]")).toContainText("Loose [^nobody] and [^shared] stay text.");
   });
 
   test("footnotes: no footnotes anywhere renders no section and no TOC entry", async ({ page }) => {
