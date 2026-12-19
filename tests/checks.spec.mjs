@@ -85,6 +85,24 @@ const GROUPS = {
       '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
     ],
   },
+  footnotes: {
+    "footnotes-generated-section": [
+      "Note definition.",
+      "Aside first.",
+      "Aside second.",
+      "TOC: #note-note | #aside-aside | #note-1-note | #footnote-label",
+    ],
+    "footnotes-none": ["Plain text.", "TOC: #plain-plain"],
+    "footnotes-expression": [
+      '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
+    ],
+    "footnotes-jsx": [
+      '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains an MDX expression or JSX. Merged footnotes must be static Markdown.',
+    ],
+    "footnotes-nested-reference": [
+      '[merged-footnotes] Footnote "bad-user-content-fn-bad" contains a footnote reference. Merged footnotes must be static Markdown.',
+    ],
+  },
   csr: {
     "csr-mrf": ["CSR: January 15th, 2026!"],
   },
@@ -203,6 +221,62 @@ test.describe("details beyond text", () => {
     const actual = page.getByTestId("composed-hast").locator("[data-actual]");
     await expect(actual.locator('h2[id="root"]')).toHaveCount(1);
     await expect(actual.locator('h2[id="child-child"]')).toHaveCount(1);
+  });
+
+  test("footnotes: the generated section is the only one and comes last", async ({ page }) => {
+    const card = page.getByTestId("footnotes-generated-section").locator("[data-actual]");
+    const section = card.locator("section[data-footnotes]");
+    await expect(page.locator("section[data-footnotes]")).toHaveCount(1);
+    await expect(section).toHaveCount(1);
+    await expect(page.locator('[id="footnote-label"]')).toHaveCount(1);
+    await expect(section.locator("h2")).toHaveText("Footnotes");
+    await expect(card.locator("a[data-footnote-ref]")).toHaveText(["1", "2", "3", "4"]);
+    await expect(section.locator("ol > li")).toHaveText([
+      /^\s*Note definition/,
+      /^\s*Aside first/,
+      /^\s*Aside second/,
+      /^\s*Note definition/,
+    ]);
+    // The section is the last rendered content before the TOC line.
+    const last = await card.evaluate((actual) => {
+      const tocLine = actual.querySelector('[data-testid="toc-line"]');
+      return tocLine?.previousElementSibling?.matches("section[data-footnotes]") ?? false;
+    });
+    expect(last).toBe(true);
+  });
+
+  test("footnotes: IDs are unique and every footnote link has one target", async ({ page }) => {
+    const card = page.getByTestId("footnotes-generated-section").locator("[data-actual]");
+    const ids = await page.locator("[id]").evaluateAll((all) => all.map((element) => element.id));
+    const footnoteIds = ids.filter((id) => id.includes("user-content-") || id === "footnote-label");
+    expect(footnoteIds.filter((id, index) => footnoteIds.indexOf(id) !== index)).toEqual([]);
+
+    const targets = await card
+      .locator("a[data-footnote-ref], a[data-footnote-backref]")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href").slice(1)));
+    const describedBy = await card
+      .locator("a[data-footnote-ref]")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("aria-describedby")));
+    expect(targets).toHaveLength(8);
+    for (const id of [...targets, ...describedBy]) {
+      await expect(page.locator(`[id="${id}"]`), `#${id}`).toHaveCount(1);
+    }
+  });
+
+  test("footnotes: a reference and its backlink round-trip", async ({ page }) => {
+    const card = page.getByTestId("footnotes-generated-section").locator("[data-actual]");
+    await card.locator('[id="aside-user-content-fnref-b"]').click();
+    await expect(page).toHaveURL(/#aside-user-content-fn-b$/);
+    await expect(page.locator(":target")).toHaveText(/^\s*Aside second/);
+    await card.locator('a[data-footnote-backref][href="#aside-user-content-fnref-b"]').click();
+    await expect(page).toHaveURL(/#aside-user-content-fnref-b$/);
+    await expect(page.locator(":target")).toHaveAttribute("id", "aside-user-content-fnref-b");
+  });
+
+  test("footnotes: no footnotes anywhere renders no section and no TOC entry", async ({ page }) => {
+    const card = page.getByTestId("footnotes-none");
+    await expect(card.locator("section[data-footnotes]")).toHaveCount(0);
+    await expect(card.getByTestId("toc-line")).toHaveText("TOC: #plain-plain");
   });
 
   test("csr: MDXClient renders on the server and hydrates", async ({ page }, testInfo) => {

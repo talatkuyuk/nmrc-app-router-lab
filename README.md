@@ -22,7 +22,7 @@ Production Turbopack: `npm run build && npm start`.
 
 Webpack (macOS/Linux): `npm run validate:webpack` or `npm run dev:webpack`. The Webpack scripts select the separate loader configuration using `NMRC_BUNDLER=webpack`. The scoped `react-server` resolver rule for precompiled RSC MDX follows the existing NMRC Webpack tutorial. For the `-raw-glob` routes, Webpack loads `content/runtime/partials/*.mdx` as `asset/source` and swaps `lib/raw-partials.ts` (Turbopack `import.meta.glob`) for `lib/raw-partials.webpack.ts` (`import.meta.webpackContext`). Both `/scf-raw-glob` and `/sicf-raw-glob` use it.
 
-Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 180 browser tests (90 per browser mode), organized as:
+Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 200 browser tests (100 per browser mode), organized as:
 
 | File | Covers |
 | --- | --- |
@@ -89,6 +89,7 @@ The `/checks` route shows one card per check: what it tests, its setup, the expe
 | SCF | inherited scope/frontmatter/VFile metadata, bare key (`"shared-note"`), native fallback with SCF alone, dynamic `import()` reusing a prepared source, dynamically-only reached source, circular dependency, same key in both registries, `sources` without flag, mixed precompiled/raw/evaluated registry |
 | SICF | SCF and SICF together, composition without MRF, zones in ordinary plugins without CAST, dynamic-only raw import, `import()` of a private instance key, module-only import (no zone), inline and `.map()` JSX (no zone), nested `zone.parent` |
 | CAST | `operateOnlyInComposedAst` across documents, `operateInComposedAst` in both phases vs only composed, composed HAST IDs, `enableComposedAst` without SCF or SICF |
+| Merged footnotes | root without footnotes gets the generated section (reading-order numbers, TOC entry, unique targets, click round trip), no footnotes anywhere (no section), MDX expression, JSX and footnote reference in a source definition (errors) |
 | CSR | `serialize({ enableModuleResolution })` + `MDXClient` with a client-side `modules` registry, SSR and hydration |
 
 Duplicate `plugin-probe` IDs in the mixed card are intentional: ordinary plugins operate on separate document ASTs.
@@ -102,15 +103,14 @@ Duplicate `plugin-probe` IDs in the mixed card are intentional: ordinary plugins
 Why it is needed: with default GFM footnotes, every compiled document renders its own `<section data-footnotes>` with the same IDs (`user-content-fn-info`, `user-content-fnref-info`, `footnote-label`) and numbers its footnotes from 1. Every reference then leads to the first definition on the page, every `aria-describedby` points to a label that exists six times, and the composed TOC lists six "Footnotes" labels. `remarkRehypeOptions.clobberPrefix` cannot help: it accepts only one string for every document, and `footnote-label` is hardcoded in `mdast-util-to-hast` (upstream request: [syntax-tree/mdast-util-to-hast#78](https://github.com/syntax-tree/mdast-util-to-hast/issues/78)). Three plugins fix this without NMRC changes:
 
 - `rehypeZoneFootnotes` (ordinary plugin, once per document) prefixes footnote IDs and their links with the zone of the occurrence (`getSourceZone`), for example `note-1-user-content-fn-info`. The root document has no zone and keeps the default IDs.
-- `rehypeCollectFootnotes` (ordinary plugin) removes the footnote sections of the sources and keeps their definitions. The root document's section stays as the single "Footnotes" section, and every `aria-describedby` points to its `footnote-label`.
-- `rehypeNumberFootnotes` (inside `operateOnlyInComposedAst`) numbers the definitions in reading order, which only the composed tree has. `withFootnotes(components)` adds the components that render these numbers and the merged list (with `hast-util-to-jsx-runtime`, a direct dependency for that reason). `createMergedFootnotes()` runs once per request, inside the page.
+- `rehypeCollectFootnotes` (ordinary plugin) removes the footnote sections of the sources and keeps their definitions. The root document's section stays as the single "Footnotes" section, and every `aria-describedby` points to its `footnote-label`. A root document without footnotes of its own gets a placeholder at its end instead: it renders a copy of the first removed source section, with `id="footnote-label"` and all definitions (so the label keeps the `footnoteLabel*` options), and nothing when there are no footnotes at all.
+- `rehypeNumberFootnotes` (inside `operateOnlyInComposedAst`) numbers the definitions in reading order, which only the composed tree has. It also replaces the placeholder in the composed tree with the section it renders, so a TOC plugin placed after it lists "Footnotes". `withFootnotes(components)` adds the components that render these numbers and the merged list (with `hast-util-to-jsx-runtime`, a direct dependency for that reason). `createMergedFootnotes()` runs once per request, inside the page.
 
 Result: one "Footnotes" section after the article, numbered 1–6 in reading order, all IDs unique, every footnote link and `aria-describedby` with exactly one target, every reference leading to the definition of its own document and backlinks returning to it. The TOC lists the six article headings, then "Footnotes" once.
 
 Limits:
 
 - Definitions are rendered outside their own document, so they must be static Markdown. MDX expressions, JSX or footnote references inside a definition throw an error that names the footnote.
-- When the sources have footnotes, the root document needs at least one footnote of its own, because its section is where they are gathered. Otherwise evaluation throws.
 - A source used several times lists its footnote once per occurrence (Note's appears three times, as 2, 5 and 6).
 
 The browser report under the article lists every reference, its targets, what it resolves to and whether a backlink returns to it.
@@ -144,4 +144,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 180 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 200 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.

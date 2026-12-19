@@ -1,4 +1,4 @@
-import { createElement, Fragment } from "react";
+import { Fragment } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import type { MDXComponents } from "mdx/types";
@@ -14,6 +14,7 @@ type Node = {
 };
 
 const LABEL_ID = "footnote-label";
+const PLACEHOLDER = "FootnoteSection";
 
 const isReference = (node: Node) =>
   node.tagName === "a" && "dataFootnoteRef" in (node.properties ?? {});
@@ -25,15 +26,17 @@ const targetOf = (reference: Node) => String(reference.properties?.href).slice(1
 
 /**
  * Gathers the GFM footnotes of all composed documents in the root document's
- * own "Footnotes" section, numbered in reading order. Needs SICF + CAST and
- * the unique IDs of `rehypeZoneFootnotes`.
+ * "Footnotes" section, numbered in reading order. A root document without
+ * footnotes of its own gets the section at its end. Needs SICF + CAST and the
+ * unique IDs of `rehypeZoneFootnotes`.
  *
  * Call it once per `evaluate()`: the result holds the footnotes of one page.
  *
  * - `rehypeCollectFootnotes`: ordinary plugin, after `rehypeZoneFootnotes`.
  *   Removes the sections of the sources and keeps their definitions.
  * - `rehypeNumberFootnotes`: inside `operateOnlyInComposedAst`. Only the
- *   composed tree has the reading order across documents.
+ *   composed tree has the reading order across documents. Put it before the
+ *   TOC plugin, which then also sees a section that the root did not have.
  * - `withFootnotes(components)`: adds the components that render the numbers
  *   and the list. They render after both plugins have run.
  *
@@ -43,17 +46,25 @@ const targetOf = (reference: Node) => String(reference.properties?.href).slice(1
 export function createMergedFootnotes() {
   const definitions = new Map<string, Node>();
   const numbers = new Map<string, number>();
-  let rootHasSection = false;
+  /** A removed source section: the model for a root document without one. */
+  let sourceSection: Node | undefined;
 
   function rehypeCollectFootnotes() {
     return (tree: object, file: object): undefined => {
       const isSource = Boolean(getSourceZone(file as Parameters<typeof getSourceZone>[0]));
-      collect(tree as Node, isSource);
+      const root = tree as Node;
+      const hasSection = collect(root, isSource);
+      // The sources are not compiled yet, so the placeholder decides later.
+      if (!isSource && !hasSection) {
+        root.children?.push(element("mdxJsxFlowElement", PLACEHOLDER));
+      }
     };
   }
 
-  function collect(parent: Node, isSource: boolean) {
-    if (!parent.children) return;
+  /** Returns whether `parent` contains a footnote section. */
+  function collect(parent: Node, isSource: boolean): boolean {
+    let hasSection = false;
+    if (!parent.children) return hasSection;
     parent.children = parent.children.filter((node) => {
       if (!isSection(node)) {
         if (isReference(node)) {
@@ -62,7 +73,7 @@ export function createMergedFootnotes() {
             element("mdxJsxTextElement", "FootnoteNumber", targetOf(node)),
           ];
         } else {
-          collect(node, isSource);
+          hasSection = collect(node, isSource) || hasSection;
         }
         return true;
       }
@@ -74,11 +85,27 @@ export function createMergedFootnotes() {
         assertStatic(item, id);
         definitions.set(id, item);
       }
-      if (isSource) return false;
-      rootHasSection = true;
+      hasSection = true;
+      if (isSource) {
+        sourceSection ??= node;
+        return false;
+      }
       if (list) list.children = [element("mdxJsxFlowElement", "FootnoteItems")];
       return true;
     });
+    return hasSection;
+  }
+
+  /** The section for a root document without footnotes, if the sources have any. */
+  function createSection(items: Node[]): Node | undefined {
+    if (!sourceSection || numbers.size === 0) return undefined;
+    const section = structuredClone(sourceSection);
+    for (const child of section.children ?? []) {
+      if (child.tagName === "ol") child.children = items;
+      // Its ID has the zone prefix of the source.
+      else if (child.properties?.id) child.properties.id = LABEL_ID;
+    }
+    return section;
   }
 
   function rehypeNumberFootnotes() {
@@ -89,39 +116,43 @@ export function createMergedFootnotes() {
         const id = targetOf(node);
         if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
       });
-      if (numbers.size > 0 && !rootHasSection) {
-        throw new Error(
-          "[merged-footnotes] The sources have footnotes, but the root document has none, so there is no section to gather them in.",
-        );
-      }
+      // The composed tree is only analysed: show plugins what the placeholder renders.
+      tree.children = tree.children?.flatMap((node) =>
+        node.name === PLACEHOLDER ? (createSection([]) ?? []) : [node],
+      );
     };
   }
 
+  function items(): Node[] {
+    return [...numbers].map(([id, number]) => {
+      const item = structuredClone(definitions.get(id)!);
+      visit(item, (node) => {
+        if (!isBackReference(node)) return;
+        node.properties!.ariaLabel = String(node.properties!.ariaLabel).replace(
+          /\d+/,
+          String(number),
+        );
+      });
+      return item;
+    });
+  }
+
   function withFootnotes(components: MDXComponents): MDXComponents {
+    const render = (children: Node[]) =>
+      toJsxRuntime({ type: "root", children } as Parameters<typeof toJsxRuntime>[0], {
+        Fragment,
+        jsx,
+        jsxs,
+        components: components as object,
+      });
     return {
       ...components,
       FootnoteNumber: ({ id }: { id: string }) => numbers.get(id),
-      FootnoteItems: () =>
-        [...numbers].map(([id, number]) => {
-          const item = structuredClone(definitions.get(id)!);
-          visit(item, (node) => {
-            if (!isBackReference(node)) return;
-            node.properties!.ariaLabel = String(node.properties!.ariaLabel).replace(
-              /\d+/,
-              String(number),
-            );
-          });
-          return createElement(
-            Fragment,
-            { key: id },
-            toJsxRuntime(item as Parameters<typeof toJsxRuntime>[0], {
-              Fragment,
-              jsx,
-              jsxs,
-              components: components as object,
-            }),
-          );
-        }),
+      FootnoteItems: () => render(items()),
+      [PLACEHOLDER]: () => {
+        const section = createSection(items());
+        return section ? render([section]) : null;
+      },
     };
   }
 
