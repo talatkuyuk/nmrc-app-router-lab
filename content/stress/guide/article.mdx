@@ -1,0 +1,49 @@
+---
+title: Getting started with Acme CLI
+updated: 2026-12-01
+---
+
+import Install from "./partials/Install.mdx";
+import Callout from "./partials/Callout.mdx";
+import Faq from "./partials/Faq.mdx";
+import Changelog, { latest } from "./partials/Changelog.mdx";
+
+# {frontmatter.title}
+
+Acme CLI generates and deploys static sites. This guide covers installation,
+configuration and the first deployment.
+
+## Requirements
+
+| Tool    | Version |
+| ------- | ------- |
+| Node.js | 22+     |
+| npm     | 10+     |
+
+## Installation
+
+Install the CLI globally:
+
+<Install pkg="@acme/cli" />
+
+Or install the plugin for your framework:
+
+<Install pkg="@acme/next-plugin" />
+
+## Configuration
+
+<Callout>
+### Configuration file
+
+Create `acme.config.json` in the project root.
+</Callout>
+
+```json
+{ "site": "{site}", "output": "dist" }
+```
+
+## What's new in {latest}
+
+<Changelog />
+
+{showFaq && <Faq />}

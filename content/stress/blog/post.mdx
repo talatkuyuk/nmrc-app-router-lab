@@ -1,0 +1,24 @@
+---
+title: Shipping a static site in ten minutes
+author: Ada
+---
+
+import AuthorBio from "./partials/AuthorBio.mdx";
+import Related, { related } from "./partials/Related.mdx";
+import Callout from "./partials/Callout.mdx";
+
+<AuthorBio />
+
+## The setup
+
+Reading time: {readingTime} min. This post links to {related.length} related posts.
+
+<Callout />
+
+## Deploying
+
+Push the `dist` folder to any static host.
+
+<Related />
+
+<AuthorBio />

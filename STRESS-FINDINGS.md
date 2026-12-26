@@ -1,0 +1,195 @@
+# Stress findings: NMRC 3.1.0-beta.17 in the App Router
+
+Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
+
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds with Turbopack and Webpack. NMRC was not modified.
+
+Legend:
+
+- **S** = break or surprise, with a proposal.
+- **N** = expected MDX or documented behavior, worth knowing.
+- **D** = documentation issue.
+
+Severity is for a typical site:
+
+- **high**: wrong output or a crash without a clear cause.
+- **medium**: silent loss, or a confusing error.
+- **low**: a cosmetic issue or a DX papercut.
+
+## Summary
+
+| ID | Severity | Where | One line |
+| --- | --- | --- | --- |
+| S12 | high | `/stress/listing` | A module-level `scope` object is mutated by `vfileDataIntoScope`; concurrent documents get the same `result.scope`, so the first post shows the second post's TOC. |
+| S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. |
+| S9 | high | `/stress/errors`, `/stress/errors/frontmatter` | Invalid YAML in the root frontmatter rejects `evaluate()` and bypasses `MDXRemote`'s `onError`; in a partial the error does not name the partial. |
+| S8 | medium | `/stress/errors` | `export const title` in a partial plus `scope.title` on the page: `Identifier 'title' has already been declared`, without the document or the cause. |
+| S10 | medium | `/stress/errors`, `/stress/errors/missing-component` | A missing component is not reported by `evaluate()`; it fails at render time, so `onError` cannot handle it. |
+| S2 | medium | `/stress/guide` | `{showFaq && <Faq />}` renders the partial but leaves it out of the composed TOC and without an instance, with no warning. |
+| S3 | medium | `/stress/inline-partial` | `Before you upgrade, <Warning />` renders `<p>` inside `<p>`; the browser splits it and React reports a hydration error (#418). |
+| S4 | medium | `/stress/blog` | A `.md` partial is compiled as MDX: an HTML comment fails the whole post. |
+| S11 | medium | `/stress/listing` | Instance names restart in every `evaluate()`: two documents on one page repeat prefixed IDs (`summary-summary` twice). |
+| S5 | low | `/stress/blog` | A partial sees the root's plugin data (`readingTime`) instead of its own. |
+| S6 | low | `/stress/modules` | With `modules` and the default fallback, an unregistered subpath (`date-fns/locale`) loads natively without any signal. |
+| S7 | low | `/stress/modules` | A misspelled binding from a native module is `undefined` instead of an error. |
+| S1 | low (ecosystem) | `/stress/guide` | Headings with an expression lose it in the slug and the TOC: `install-install-`, `whats-new-in-`, `id=""` on the h1. |
+
+## Findings
+
+### S12 — A shared `scope` object is mutated (high)
+
+- **Scenario.** A common pattern: `const sharedOptions = { scope: { site }, vfileDataIntoScope: "toc", … }` at module level, spread into two `evaluate()` calls run with `Promise.all`.
+- **Observed.** The spread copies the options object, not its `scope`. `vfileDataIntoScope` writes into that object, and `result.scope` *is* that object. Consequences:
+  - Both results report the same TOC: the last one written.
+  - The module keeps `toc` between requests: `Object.keys(sharedOptions.scope)` is `site, toc`.
+  - Each document's MDX receives whatever was written last.
+- **Impact.** A listing page shows wrong tables of contents. Under concurrent requests, data from one request can leak into another.
+- **Proposal (NMRC).** Copy the scope before injecting VFile data (`const scope = { ...options.scope }`) and return the copy as `result.scope`. Document that `scope` values are passed by reference, but the object itself is not mutated.
+- **Workaround.** Create `scope` inside the call (`scope: { ...sharedOptions.scope }`).
+
+### S13 — Native component modules that use hooks crash (high)
+
+- **Scenario.** MDX imports `IdBadge` from a local `badges.mjs` that is not registered in `modules`. The module imports `react` and calls `useId()`.
+- **Observed.** The native `import()` resolves `react` from `node_modules`, a copy outside the bundle that Next.js renders with. The hook reads a null dispatcher: `TypeError: Cannot read properties of null (reading 'useId')`.
+  - The page answers 500 and `error.tsx` shows the redacted error.
+  - A component without hooks (`StaticBadge`) renders, which makes the problem look random.
+- **Impact.** Any component library loaded through the fallback breaks as soon as it uses hooks or context.
+- **Proposal (NMRC docs).** State plainly that natively imported modules must not render React components: register components through `modules`, and use native imports for plain utilities only. A development warning when a natively imported namespace exports functions that return React elements is possible, but heuristic.
+- **Workaround.** Register the component module: `modules: { "./badges.mjs": badges }`.
+
+### S9 — Invalid frontmatter escapes error handling (high)
+
+- **Scenario.** `title: Release: 2.0` (an unquoted colon) with `parseFrontmatter: true`.
+- **Observed.**
+  - **In the root document**, `evaluate()` *rejects* with `YAMLParseError` instead of returning `error`. `MDXRemote` with `onError` throws past `onError`, so the route answers 500.
+  - **In a partial**, `evaluate()` returns the error, but the message does not say which document has it.
+- **Impact.** A typo in content takes the page down although the site handles errors with `onError`.
+- **Proposal (NMRC).**
+  - Run frontmatter parsing inside the error handling of `evaluate`, so it returns `error` and `MDXRemote` uses `onError`.
+  - Prefix the message with the document name, as compile errors already do (`error compiling MDX in /…/Note.mdx`).
+
+### S8 — Export and scope name clash in a partial (medium)
+
+- **Scenario.** The page passes `scope: { title }`. A partial declares `export const title = "Note"`. Partials inherit the root scope.
+- **Observed.** `SyntaxError: Identifier 'title' has already been declared`. The message names neither the document nor the cause (a scope key).
+- **Impact.** A partial author cannot know which page option breaks their file, and the same partial works on another page.
+- **Proposal (NMRC).** Before constructing a document, compare the scope keys with its declared names (NMRC already collects the declarations) and either:
+  - leave out the scope keys that the document declares, so its own declaration wins; or
+  - throw `[source composition in mdx] "title" is declared in /…/Note.mdx and also passed in scope.`
+
+### S10 — Missing components are only found at render time (medium)
+
+- **Scenario.** `<PricingTable plan="pro" />`, with the component neither imported nor in `components`.
+- **Observed.**
+  - `evaluate()` returns no error.
+  - `MDXRemote` with `onError` renders the content, and React throws `Expected component \`PricingTable\` to be defined` while rendering.
+  - The route answers 500; `error.tsx` receives the redacted error (#441).
+- **Impact.** A frequent author mistake is not handled by the error handling that NMRC offers.
+- **Proposal (NMRC).** An option or development check that compares the JSX component names a document references (and does not import) with the keys of `components`, and returns an `error` that lists the missing ones. At least, document that render-time errors need an error boundary (`error.tsx`) and are not passed to `onError`.
+
+### S2 — Partials inside expressions silently leave the composed analysis (medium)
+
+- **Scenario.** `{showFaq && <Faq />}`, a common way to show a section conditionally.
+- **Observed.** The FAQ renders, but:
+  - it is not a SICF instance (no ID prefix, and `getSourceId` gives no document: the headings look like root headings);
+  - it is not composed, so its headings are not in the TOC.
+  - Nothing warns.
+- **Impact.** The TOC is silently incomplete, and IDs can collide with root headings.
+- **Proposal (NMRC).** When CAST plugins are configured, add a VFile message (warning) for each use of a `sources` component that cannot be composed: inside an expression, inline, or with children. Document the conditional pattern, with the workaround of passing the condition as a prop and rendering conditionally inside the partial.
+
+### S3 — A partial used inside a sentence nests paragraphs (medium)
+
+- **Scenario.** `Before you upgrade, <Warning />`, where `Warning.mdx` is one bold sentence.
+- **Observed.** Each MDX document wraps its text in `<p>`, so the server sends `<p>Before you upgrade, <p><strong>…</strong></p></p>`.
+  - Without JavaScript, the HTML parser splits it into three paragraphs.
+  - With JavaScript, React reports a hydration mismatch (#418).
+  - The inline use is also not an instance.
+- **Impact.** A natural authoring pattern breaks hydration on the whole page.
+- **Proposal (NMRC).**
+  - When a `sources` component is used in text (phrasing) position and its document is a single paragraph, render the paragraph's children without the `<p>`.
+  - Otherwise, warn at compile time.
+- **Workaround.** Write inline partials with JSX (`<strong>…</strong>`) instead of a Markdown paragraph.
+
+### S4 — `.md` partials are compiled as MDX (medium)
+
+- **Scenario.** `import Newsletter from "./partials/Newsletter.md"`, where the file is plain Markdown with an HTML comment.
+- **Observed.** `error compiling MDX in /stress/markdown/partials/Newsletter.md: Unexpected character '!' …`. The whole post fails. The message is clear (file, line, code frame).
+- **Impact.** Existing Markdown files cannot be reused as partials, and the extension suggests that they can.
+- **Proposal (NMRC).** With `format` unset or `"detect"`, compile a source whose key ends in `.md` as Markdown (give the child VFile the key as its path). Markdown partials do not need imports. Otherwise, document that every source is MDX, whatever its extension.
+
+### S11 — Instance names repeat across documents on one page (medium)
+
+- **Scenario.** A listing page renders two posts. Both use `Summary.mdx`, with SICF and the instance prefix for heading IDs.
+- **Observed.** Instance names restart in every `evaluate()`. Both summaries are the `summary` instance, and `summary-summary` appears twice on the page.
+- **Impact.** Duplicate IDs and wrong anchor targets on pages that render more than one document.
+- **Proposal (NMRC).** An option to namespace instance names per evaluation (for example `instancePrefix: "post-1"`). Document the workaround.
+- **Workaround.** Combine a page-level document key with `getSourceInstanceId` in the slug prefix.
+
+### S5 — Partials see the root's plugin data (low)
+
+- **Scenario.** A per-document remark plugin stores `file.data.readingTime`, with `vfileDataIntoScope: ["readingTime", "words"]`. The bio partial prints `{readingTime}`.
+- **Observed.** The bio prints the post's value (7 min): only the root VFile data goes into scope, and partials inherit the root scope.
+- **Impact.** Per-document metadata cannot be shown inside the document that produced it.
+- **Proposal (NMRC).** Apply `vfileDataIntoScope` per document (each document's own data over the inherited scope), or document that it is root-only.
+
+### S6 — Silent native fallback with a partial registry (low)
+
+- **Scenario.** `modules: { "date-fns": { format } }` with `import { de } from "date-fns/locale"`.
+- **Observed.**
+  - With the default fallback, the subpath is loaded natively and works, with no signal that it bypassed the registry.
+  - With `disableNativeImportFallback`, the error is clear: `Module "date-fns/locale" is not registered`.
+- **Impact.** It works in development and can fail in a standalone deployment where the package is not traced.
+- **Proposal (NMRC).** In development, warn once per specifier that is loaded natively while `modules` is supplied.
+
+### S7 — Native bindings are not checked (low)
+
+- **Scenario.** `import { greet, gret } from "./badges.mjs"` (misspelled), with no registration.
+- **Observed.** `gret` is `undefined`. A registry binding with the same mistake is an error (`"formatDistance" is not registered for module "date-fns"`).
+- **Proposal (NMRC).** Apply the same own-property check to natively imported namespaces and throw the same message.
+
+### S1 — Headings with an expression (low, ecosystem)
+
+- **Scenario.**
+  - `# {frontmatter.title}`
+  - `### Install {props.pkg}`
+  - `## What's new in {latest}`
+  - `### {latest}`
+- **Observed.** The page shows the values, but the slug and the TOC text use only the static text:
+  - `id=""`
+  - `install-install-` / `install-1-install-`
+  - `whats-new-in-`
+  - `changelog-`
+  - TOC text `"Install "`, `""`
+- **Impact.** Ugly or empty anchors and TOC entries.
+- **Proposal.** This belongs to the slug and TOC plugins. NMRC already documents `unified-mdx-expression-values` as the fix. It is not installed here, because dependency changes need the user's approval. The plugins could also resolve simple expressions with `getSourceContext`.
+
+## Notes (expected behavior)
+
+- **N1.** Expressions in code blocks stay literal: ```` ```sh npm install {props.pkg} ``` ```` shows the braces. This is MDX semantics.
+- **N2.** With SCF, a partial used twice repeats its heading IDs (`about-the-author` twice). This is documented; SICF with an instance prefix avoids it.
+- **N3.** An imported partial shadows a `components` entry with the same name (`Callout`), silently. This is MDX scoping.
+- **N4.** A misspelled partial path under SCF ends in a native import of the `https:` key. The message says both "not registered in sources" and the native failure. Listing the closest existing key ("did you mean …/Callout.mdx?") would save time.
+
+## What works well
+
+- Prop-driven partials used twice get separate instances and unique IDs.
+- Wrapper partials with children keep the children as root content.
+- Named exports from partials work.
+- Each partial reads its own frontmatter.
+- A Client Component through `modules` renders and hydrates.
+- An async Server Component through `modules` renders.
+- Compile errors in partials name the file, show a code frame and give the line in the file, also with frontmatter.
+- `onError` receives compile errors.
+- Registry mistakes have precise messages: a missing binding, a subpath, a component without its namespace, and `disableNativeImportFallback` without a registry.
+
+## Documentation issues (from the audit)
+
+- **D1.** README shows `MDXRemoteProps<TScope>` and `MDXRemoteOptions<TScope>`, but both are non-generic in beta.17.
+- **D2.** README examples pass a string to the error component (`error="…"`); the `onError` component receives `{ error: Error }`.
+- **D3.** README says that `disableNativeImportFallback` without a registry falls back to standard MDX; the code returns `The "disableNativeImportFallback" option requires the "modules" or "sources" option.`
+- **D4.** `debug.compiledSource` exists in the types but is not documented.
+- **D5.** Missing from the public docs:
+  - the rule that `disableImports` and `disableExports` apply to the root document only;
+  - the rules for SICF instance name collisions;
+  - the Edge runtime status;
+  - which errors come back as `error` and which are thrown or happen at render time (see S9 and S10).

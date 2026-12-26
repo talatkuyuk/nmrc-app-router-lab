@@ -65,3 +65,4 @@ table { border-collapse: collapse; } td, th { border: 1px solid #a6b2c2; padding
 /* Wide probe tables scroll inside their panel instead of the page. */
 .table-scroll { overflow-x: auto; }
 .table-scroll td code { overflow-wrap: anywhere; }
+.callout { display: block; padding: .75rem 1rem; margin: 1rem 0; border-left: 4px solid #c58a00; background: #fff8e6; border-radius: 6px; }

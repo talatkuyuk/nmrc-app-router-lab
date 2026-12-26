@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/native-fallback">Native fallback</Link>
             <Link href="/footnotes-raw-glob">Footnotes</Link>
             <Link href="/checks">Additional checks</Link>
+            <Link href="/stress">Stress</Link>
           </nav>
         </header>
         <main>{children}</main>

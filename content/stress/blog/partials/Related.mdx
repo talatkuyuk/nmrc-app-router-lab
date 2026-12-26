@@ -1,0 +1,10 @@
+export const related = [
+  { title: "Choosing a static host", slug: "static-hosts" },
+  { title: "Caching for static sites", slug: "caching" },
+];
+
+### Related posts
+
+<ul>
+  {related.map((post) => <li key={post.slug}><a href={`/blog/${post.slug}`}>{post.title}</a></li>)}
+</ul>

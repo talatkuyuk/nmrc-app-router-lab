@@ -1,0 +1,203 @@
+import { test as base } from "@playwright/test";
+import { test, expect, visit, javaScriptEnabled } from "./fixtures.mjs";
+
+/**
+ * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
+ * behavior of NMRC 3.1.0-beta.17; cards titled "Finding S…" document a break
+ * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
+ * finding can be closed.
+ */
+
+const CARDS = {
+  "/stress/guide": ["guide-props-twice", "guide-expression-headings", "guide-conditional", "guide-wrapper"],
+  "/stress/inline-partial": ["inline-nesting"],
+  "/stress/blog": ["blog-repeated-ids", "blog-vfile-data", "blog-markdown-partial"],
+  "/stress/modules": [
+    "modules-client-component",
+    "modules-server-component",
+    "modules-not-a-namespace",
+    "modules-subpath-registry-only",
+    "modules-subpath-fallback",
+    "modules-missing-binding",
+    "modules-misspelled-native",
+    "modules-native-elements",
+  ],
+  "/stress/errors": [
+    "errors-syntax-in-partial",
+    "errors-misspelled-partial",
+    "errors-export-vs-scope",
+    "errors-yaml-in-partial",
+    "errors-yaml-in-root",
+    "errors-missing-component",
+    "errors-on-error-control",
+  ],
+  "/stress/listing": ["listing-duplicate-ids", "listing-shared-scope"],
+};
+
+const ids = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.id));
+
+/** Asserts that every expected string of a card is in its actual output. */
+async function expectCard(page, id, testInfo) {
+  const card = page.getByTestId(id);
+  const actual = card.locator("[data-actual]");
+  const expected = await card.locator("dd:not([data-actual]) > ul > li").allTextContents();
+  expect(expected.length, `${id} lists expectations`).toBeGreaterThan(0);
+  for (const value of expected) await expect(actual).toContainText(value);
+  if (javaScriptEnabled(testInfo)) {
+    await expect(card.getByTestId("status")).toHaveAttribute("data-state", "pass");
+  }
+}
+
+test("index lists every stress route", async ({ page }) => {
+  await visit(page, "/stress");
+  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(9);
+});
+
+for (const [route, cards] of Object.entries(CARDS)) {
+  // The inline partial page has a hydration error by design; see below.
+  const run = route === "/stress/inline-partial" ? base : test;
+  run.describe(route, () => {
+    run(`renders ${cards.length} probe cards that match their expectations`, async ({ page }, testInfo) => {
+      const response = await page.goto(route, { waitUntil: "load" });
+      expect(response?.status()).toBe(200);
+      await expect(page.getByTestId(`group-stress-${route.split("/")[2]}`).locator("[data-check]")).toHaveCount(
+        cards.length,
+      );
+      for (const id of cards) await expectCard(page, id, testInfo);
+    });
+  });
+}
+
+test.describe("/stress/guide", () => {
+  test.beforeEach(async ({ page }) => visit(page, "/stress/guide"));
+
+  test("the two Install uses render their props and have unique heading IDs", async ({ page }) => {
+    const article = page.getByTestId("stress-guide");
+    await expect(article.locator("h3", { hasText: "Install" })).toHaveText([
+      "Install @acme/cli",
+      "Install @acme/next-plugin",
+    ]);
+    expect(await ids(article.locator("h3", { hasText: "Install" }))).toEqual([
+      "install-install-",
+      "install-1-install-",
+    ]);
+  });
+
+  test("every TOC link has exactly one target; the conditional FAQ is not listed", async ({ page }) => {
+    const hrefs = await page.getByTestId("toc").getByRole("link").evaluateAll((links) =>
+      links.map((link) => link.getAttribute("href")),
+    );
+    expect(hrefs).not.toContain("#frequently-asked-questions");
+    for (const href of hrefs) {
+      await expect(page.locator(`[id="${href.slice(1)}"]`), href).toHaveCount(1);
+    }
+    // Finding S2: the FAQ is on the page but not in the TOC.
+    await expect(page.getByTestId("stress-guide").locator("#frequently-asked-questions")).toHaveCount(1);
+  });
+
+  test("Note N1: an expression in a code block stays literal", async ({ page }) => {
+    await expect(page.getByTestId("stress-guide").locator("pre code").first()).toHaveText(
+      "npm install {props.pkg}",
+    );
+  });
+
+  test("Finding S1: the h1 with an expression has an empty ID", async ({ page }) => {
+    const h1 = page.getByTestId("stress-guide").locator("h1");
+    await expect(h1).toHaveText("Getting started with Acme CLI");
+    await expect(h1).toHaveAttribute("id", "");
+  });
+});
+
+base.describe("/stress/inline-partial", () => {
+  base("Finding S3: the browser splits the nested paragraph; React reports a hydration error", async ({
+    page,
+  }, testInfo) => {
+    const errors = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/stress/inline-partial", { waitUntil: "load" });
+    const article = page.getByTestId("stress-inline");
+    if (javaScriptEnabled(testInfo)) {
+      await expect.poll(() => errors.join("\n")).toMatch(
+        // React 19 production: #418 is a hydration mismatch.
+        /Minified React error #418|<p> cannot be a descendant of <p>|hydrat/i,
+      );
+    } else {
+      // The HTML parser closes the outer <p> before the partial's <p>.
+      await expect(article.locator("p p")).toHaveCount(0);
+      await expect(article.locator("p").first()).toHaveText("Before you upgrade,");
+      expect(errors).toEqual([]);
+    }
+  });
+});
+
+test.describe("/stress/blog", () => {
+  test.beforeEach(async ({ page }) => visit(page, "/stress/blog"));
+
+  test("the bio reads its own frontmatter and the post's reading time", async ({ page }) => {
+    const article = page.getByTestId("stress-blog");
+    await expect(article.getByText("Ada Lovelace, Staff engineer.", { exact: false }).first()).toBeVisible();
+    // Finding S5: the bio shows the root's value.
+    await expect(article.getByText("Reading time of this bio: 7 min.", { exact: false })).toHaveCount(2);
+  });
+
+  test("Note N2: both bio headings share one ID", async ({ page }) => {
+    await expect(page.getByTestId("stress-blog").locator('[id="about-the-author"]')).toHaveCount(2);
+  });
+
+  test("the root reads a named export of a partial", async ({ page }) => {
+    const article = page.getByTestId("stress-blog");
+    await expect(article).toContainText("This post links to 2 related posts.");
+    await expect(article.getByRole("link")).toHaveText(["Choosing a static host", "Caching for static sites"]);
+  });
+
+  test("Note N3: the imported Callout partial shadows components.Callout", async ({ page }) => {
+    const article = page.getByTestId("stress-blog");
+    await expect(article).toContainText("This callout comes from the partial Callout.mdx.");
+    await expect(article).not.toContainText("This callout comes from the components prop.");
+  });
+});
+
+test.describe("/stress/modules", () => {
+  test("a Client Component from modules hydrates", async ({ page }, testInfo) => {
+    await visit(page, "/stress/modules");
+    const counter = page.getByTestId("counter");
+    await expect(counter).toHaveText("Clicked 2 times");
+    if (javaScriptEnabled(testInfo)) {
+      await counter.click();
+      await expect(counter).toHaveText("Clicked 3 times");
+    }
+  });
+});
+
+/** Routes that fail while rendering: the server answers 500 and error.tsx renders on the client. */
+const RENDER_FAILURES = {
+  "/stress/native-hooks": "Finding S13: a native component that calls a hook",
+  "/stress/errors/missing-component": "Finding S10: a missing component with onError",
+  "/stress/errors/frontmatter": "Finding S9: invalid root frontmatter with onError",
+};
+
+for (const [route, title] of Object.entries(RENDER_FAILURES)) {
+  base(`${title} fails at render time (${route})`, async ({ page }, testInfo) => {
+    const response = await page.goto(route, { waitUntil: "load" });
+    expect(response?.status()).toBe(500);
+    // onError never renders.
+    await expect(page.getByTestId("on-error")).toHaveCount(0);
+    if (javaScriptEnabled(testInfo)) {
+      await expect(page.getByTestId("error-boundary")).toBeVisible();
+      // React 19 production redacts the server error (#441); the digest is kept.
+      await expect(page.getByTestId("error-message")).toHaveText(
+        /Minified React error #441|Server Components render/,
+      );
+    }
+  });
+}
+
+test.describe("/stress/listing", () => {
+  test("Finding S11: the Summary heading ID repeats across the two documents", async ({ page }) => {
+    await visit(page, "/stress/listing");
+    await expect(page.locator('[id="summary-summary"]')).toHaveCount(2);
+  });
+});
