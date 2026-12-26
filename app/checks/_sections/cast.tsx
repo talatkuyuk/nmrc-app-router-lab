@@ -1,6 +1,6 @@
 import {
   evaluate,
-  getNodeDocumentId,
+  getSourceId,
   operateInComposedAst,
   operateOnlyInComposedAst,
 } from "next-mdx-remote-client/rsc";
@@ -35,7 +35,7 @@ function remarkCollectComposedHeadings() {
     const headings: string[] = [];
     walk(tree, (node) => {
       if (node.type !== "heading") return;
-      const id = getNodeDocumentId(node);
+      const id = getSourceId(node as Parameters<typeof getSourceId>[0]);
       headings.push(`${id ? id.split("/").pop() : "root"}:${textOf(node)}`);
     });
     file.data.composedHeadings = headings;
@@ -89,8 +89,6 @@ export async function CastChecks() {
 Composed headings: {composedHeadings.join(" | ")}`,
     components,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources: {
         [`${BASE}Child.mdx`]: `import Leaf from "./Leaf.mdx";
 
@@ -110,8 +108,6 @@ Composed headings: {composedHeadings.join(" | ")}`,
   const both = await evaluate({
     source: markedSource,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources: markedSources,
       vfileDataIntoScope: "headingTotal",
       mdxOptions: {
@@ -124,8 +120,6 @@ Composed headings: {composedHeadings.join(" | ")}`,
   const only = await evaluate({
     source: markedSource,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources: markedSources,
       vfileDataIntoScope: "headingTotal",
       mdxOptions: {
@@ -144,8 +138,6 @@ Composed headings: {composedHeadings.join(" | ")}`,
 
 Composed HAST ids: {headingIds.join(", ")}`,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources: markedSources,
       vfileDataIntoScope: "headingIds",
       mdxOptions: {
@@ -158,9 +150,13 @@ Composed HAST ids: {headingIds.join(", ")}`,
     },
   });
 
-  const guard = await evaluate({
-    source: "Unreachable",
-    options: { enableComposedAst: true },
+  // No sources: the document is the whole composition.
+  const alone = await evaluate({
+    source: "# Root\n\nComposed heading total: {headingTotal}",
+    options: {
+      vfileDataIntoScope: "headingTotal",
+      mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(remarkMarkHeadings)] },
+    },
   });
 
   return (
@@ -169,15 +165,17 @@ Composed HAST ids: {headingIds.join(", ")}`,
       title="CAST · Composed AST"
       description={
         <>
-          <code>enableComposedAst: true</code> (requires SCF or SICF). Wrapped plugins
-          run on a static tree where raw sources are expanded in place.
+          With <code>sources</code>, plugins wrapped with{" "}
+          <code>operateInComposedAst</code> or{" "}
+          <code>operateOnlyInComposedAst</code> run on a static tree where raw
+          sources are expanded in place.
         </>
       }
     >
       <Check
         id="composed"
         title="operateOnlyInComposedAst sees every document"
-        tests="A remark plugin on the composed mdast lists headings from root, Child.mdx and nested Leaf.mdx with their document IDs (getNodeDocumentId); the result reaches root scope."
+        tests="A remark plugin on the composed mdast lists headings from root, Child.mdx and nested Leaf.mdx with their source IDs (getSourceId); the result reaches root scope."
         setup={<code>{'operateOnlyInComposedAst(collect) · vfileDataIntoScope: "composedHeadings"'}</code>}
         expected={[
           "Leaf heading",
@@ -214,15 +212,13 @@ Composed HAST ids: {headingIds.join(", ")}`,
         <Outcome result={hast} />
       </Check>
       <Check
-        id="guard-cast"
-        title="enableComposedAst without SCF or SICF is a configuration error"
-        tests="CAST needs raw sources to compose, so it cannot be enabled on its own."
-        setup={<code>{"{ enableComposedAst: true }"}</code>}
-        expected={[
-          '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
-        ]}
+        id="cast-without-sources"
+        title="Without sources, operateOnlyInComposedAst runs on the document"
+        tests="With no sources there is nothing to compose: the wrapped plugin runs on the document itself, so the rendered heading gets ✔ and the total is 1."
+        setup={<code>{"no sources · operateOnlyInComposedAst(markHeadings)"}</code>}
+        expected={["Root ✔", "Composed heading total: 1"]}
       >
-        <Outcome result={guard} />
+        <Outcome result={alone} />
       </Check>
     </CheckGroup>
   );

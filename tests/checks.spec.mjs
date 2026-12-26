@@ -19,8 +19,8 @@ const GROUPS = {
     "missing-registration": [
       '[module resolution in mdx] Module "date-fns" is not registered',
     ],
-    "guard-modules": [
-      '[module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
+    "guard-fallback": [
+      '[module resolution in mdx] The "disableNativeImportFallback" option requires the "modules" or "sources" option.',
     ],
   },
   scf: {
@@ -42,18 +42,18 @@ const GROUPS = {
     duplicate: [
       `[source composition in mdx] The specifier "${CHECKS_BASE}Same.mdx" cannot be defined in both "modules" and "sources".`,
     ],
-    "guard-sources": [
-      '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
+    "guard-compilation": [
+      '[source composition in mdx] The "sourcesCompilation" option requires the "sources" option.',
     ],
     mixed: ["Plugin probe", "MDX", "42", "Old value"],
   },
   sicf: {
-    "sicf-guard-both": [
-      '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
+    "sicf-guard-compilation": [
+      '[source composition in mdx] The "sourcesCompilation" option must be "compile-once" or "compile-per-occurrence".',
     ],
     "sicf-without-mrf": ["Note body.", "Note: note (parent: root)", "Note: note-1 (parent: root)"],
-    "sicf-zones-without-cast": [
-      "Root: no zone",
+    "sicf-instances-without-cast": [
+      "Root: no instance",
       "Note: note (parent: root)",
       "Note: note-1 (parent: root)",
     ],
@@ -64,8 +64,8 @@ const GROUPS = {
       'Private key: [source instance composition in mdx] Internal instance key "nmrc-instance:1" is not importable.',
       "Note: note-1 (parent: root)",
     ],
-    "sicf-module-only": ["Exported title: Note title", "Note: no zone"],
-    "sicf-ineligible": ["Inline [note] use.", "Root: no zone | (no heading): no zone"],
+    "sicf-module-only": ["Exported title: Note title", "Note: no instance"],
+    "sicf-ineligible": ["Inline [note] use.", "Root: no instance | (no heading): no instance"],
     "sicf-nested": [
       "Box: box (parent: root)",
       "Note: note (parent: box)",
@@ -81,9 +81,7 @@ const GROUPS = {
     "cast-both": ["Root ✔", "Child ✔", "Composed heading total: 2"],
     "cast-only": ["Root", "Child", "Composed heading total: 2"],
     "composed-hast": ["Composed HAST ids: root, child-child"],
-    "guard-cast": [
-      '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
-    ],
+    "cast-without-sources": ["Root ✔", "Composed heading total: 1"],
   },
   footnotes: {
     "footnotes-generated-section": [
@@ -174,11 +172,11 @@ test.describe("details beyond text", () => {
     await expect(mixed.locator("del")).toHaveCount(3);
   });
 
-  test("sicf: two static uses render two instances with two zones", async ({ page }) => {
+  test("sicf: two static uses render two instances", async ({ page }) => {
     const card = page.getByTestId("sicf-without-mrf");
     await expect(card.locator("[data-actual]").getByRole("heading", { name: "Note" })).toHaveCount(2);
-    await expect(card.getByTestId("zones")).toHaveText(
-      "Zones: Root: no zone | Note: note (parent: root) | Note: note-1 (parent: root)",
+    await expect(card.getByTestId("instances")).toHaveText(
+      "Instances: Root: no instance | Note: note (parent: root) | Note: note-1 (parent: root)",
     );
   });
 
@@ -186,21 +184,21 @@ test.describe("details beyond text", () => {
     page,
   }) => {
     const card = page.getByTestId("sicf-ineligible");
-    await expect(card.getByTestId("zones")).toHaveText("Zones: Root: no zone | (no heading): no zone");
+    await expect(card.getByTestId("instances")).toHaveText("Instances: Root: no instance | (no heading): no instance");
     await expect(card.locator("[data-actual]")).toContainText(
-      /Inline \[note\] use\.\s*\[note\]\s*\[note\]\s*Zones:/,
+      /Inline \[note\] use\.\s*\[note\]\s*\[note\]\s*Instances:/,
     );
   });
 
-  test("sicf: module-only import compiles Note.mdx once without a zone", async ({ page }) => {
-    await expect(page.getByTestId("sicf-module-only").getByTestId("zones")).toHaveText(
-      "Zones: Root: no zone | Note: no zone",
+  test("sicf: module-only import compiles Note.mdx once without an instance", async ({ page }) => {
+    await expect(page.getByTestId("sicf-module-only").getByTestId("instances")).toHaveText(
+      "Instances: Root: no instance | Note: no instance",
     );
   });
 
-  test("sicf: nested zones are allocated depth-first with their parents", async ({ page }) => {
-    await expect(page.getByTestId("sicf-nested").getByTestId("zones")).toHaveText(
-      "Zones: Root: no zone | Box: box (parent: root) | Note: note (parent: box) | Box: box-1 (parent: root) | Note: note-1 (parent: box-1)",
+  test("sicf: nested instances are allocated depth-first with their parents", async ({ page }) => {
+    await expect(page.getByTestId("sicf-nested").getByTestId("instances")).toHaveText(
+      "Instances: Root: no instance | Box: box (parent: root) | Note: note (parent: box) | Box: box-1 (parent: root) | Note: note-1 (parent: box-1)",
     );
   });
 

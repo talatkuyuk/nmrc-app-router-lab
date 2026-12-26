@@ -69,56 +69,43 @@ export const MODES = {
   mrf: {
     title: "MRF, native fallback enabled (default)",
     description:
-      "enableModuleResolution + modules; unregistered specifiers fall back to a native import().",
-    options: { enableModuleResolution: true, modules: registry },
+      "modules only; unregistered specifiers fall back to a native import().",
+    options: { modules: registry },
   },
   "mrf-off": {
     title: "MRF, native fallback disabled",
     description:
-      "nativeModuleImportFallback: false; only registered specifiers resolve.",
-    options: {
-      enableModuleResolution: true,
-      modules: registry,
-      nativeModuleImportFallback: false,
-    },
+      "disableNativeImportFallback: true; only registered specifiers resolve.",
+    options: { modules: registry, disableNativeImportFallback: true },
   },
   scf: {
     title: "SCF without MRF",
     description:
-      "enableSourceComposition only; every non-raw import is a native import().",
-    options: { enableSourceComposition: true },
+      "sources only (empty at the root); every non-raw import is a native import().",
+    options: { sources: {} },
   },
   "scf-mrf": {
     title: "SCF with MRF, native fallback enabled",
     description: "Raw sources plus the preloaded registry; others fall back natively.",
-    options: {
-      enableSourceComposition: true,
-      enableModuleResolution: true,
-      modules: registry,
-    },
+    options: { sources: {}, modules: registry },
   },
   "scf-mrf-off": {
     title: "SCF with MRF, native fallback disabled",
     description: "Nested raw sources may import only registered specifiers.",
-    options: {
-      enableSourceComposition: true,
-      enableModuleResolution: true,
-      modules: registry,
-      nativeModuleImportFallback: false,
-    },
+    options: { sources: {}, modules: registry, disableNativeImportFallback: true },
   },
   sicf: {
     title: "SICF without MRF",
     description:
-      "enableSourceInstanceComposition only; every non-raw import is a native import().",
-    options: { enableSourceInstanceComposition: true },
+      'sources with sourcesCompilation: "compile-per-occurrence"; every non-raw import is a native import().',
+    options: { sources: {}, sourcesCompilation: "compile-per-occurrence" },
   },
   "sicf-mrf": {
     title: "SICF with MRF, native fallback enabled",
     description: "Raw source instances plus the preloaded registry; others fall back natively.",
     options: {
-      enableSourceInstanceComposition: true,
-      enableModuleResolution: true,
+      sources: {},
+      sourcesCompilation: "compile-per-occurrence",
       modules: registry,
     },
   },
@@ -126,10 +113,10 @@ export const MODES = {
     title: "SICF with MRF, native fallback disabled",
     description: "Nested raw source instances may import only registered specifiers.",
     options: {
-      enableSourceInstanceComposition: true,
-      enableModuleResolution: true,
+      sources: {},
+      sourcesCompilation: "compile-per-occurrence",
       modules: registry,
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
     },
   },
 } satisfies Record<string, Mode>;
@@ -151,10 +138,9 @@ export type Outcome =
 /** Every meaningful combination for a mode, in a stable order. */
 export function probesFor(mode: ModeId): Probe[] {
   const options: EvaluateOptions = MODES[mode].options;
-  const hasRegistry = options.enableModuleResolution === true;
-  const composes =
-    options.enableSourceComposition === true ||
-    options.enableSourceInstanceComposition === true;
+  // Supplying `modules` or `sources`, even empty, enables MRF or SCF/SICF.
+  const hasRegistry = options.modules !== undefined;
+  const composes = options.sources !== undefined;
   const probes: Probe[] = [];
   for (const target of MATRIX_TARGETS) {
     if (target === "registry" && !hasRegistry) continue;

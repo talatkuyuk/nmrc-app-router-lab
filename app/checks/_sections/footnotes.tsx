@@ -18,9 +18,8 @@ async function evaluateMerged(source: string, sources: Record<string, string>) {
     source,
     components: footnotes.withFootnotes(components),
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
       sources,
+      sourcesCompilation: "compile-per-occurrence",
       vfileDataIntoScope: "toc",
       mdxOptions: {
         baseUrl: `${BASE}root.mdx`,

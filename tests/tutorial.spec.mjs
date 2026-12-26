@@ -3,7 +3,7 @@ import { test, expect, visit } from "./fixtures.mjs";
 // Heading IDs differ by method. Without a composition feature they are not
 // prefixed. SCF + CAST prefixes them with the source document, so both Note.mdx
 // occurrences share one ID. SICF prefixes them with the source occurrence
-// (Composition Zone), so the two Note headings get different IDs.
+// (source instance), so the two Note headings get different IDs.
 const UNPREFIXED = {
   introduction: "introduction",
   disclaimer: "disclaimer",

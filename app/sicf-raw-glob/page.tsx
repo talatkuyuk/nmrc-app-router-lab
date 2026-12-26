@@ -23,12 +23,10 @@ export default async function Page() {
     source,
     components,
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
       sources,
-      enableModuleResolution: true,
+      sourcesCompilation: "compile-per-occurrence",
       modules: { "date-fns": { format } },
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
       parseFrontmatter: true,
       scope: {
         author: "Alice",
@@ -54,7 +52,7 @@ export default async function Page() {
         Same plugins as <code>/scf-raw-glob</code>, but with SICF. Each static{" "}
         <code>&lt;Note /&gt;</code> occurrence is compiled separately, so{" "}
         <code>rehype-flexible-slug</code> assigns <code>note-heading-for-note</code>{" "}
-        and <code>note-1-heading-for-note</code> from their Composition Zones.{" "}
+        and <code>note-1-heading-for-note</code> from their source instances.{" "}
         <code>rehype-flexible-toc</code> reads those IDs in the{" "}
         <strong>composed HAST</strong>, so the two entries link to two
         different headings.

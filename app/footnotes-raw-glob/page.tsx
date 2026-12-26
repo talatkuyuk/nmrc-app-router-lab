@@ -28,9 +28,8 @@ export default async function Page() {
     source,
     components: footnotes.withFootnotes(components),
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
       sources,
+      sourcesCompilation: "compile-per-occurrence",
       parseFrontmatter: true,
       scope: {
         author: "Alice",

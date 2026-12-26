@@ -13,7 +13,6 @@ export function calculate(n) { return n * 2; }
 <Badge>Evaluated export</Badge>`,
     components,
     options: {
-      enableModuleResolution: true,
       modules: {},
       mdxOptions: {
         baseUrl: "https://example.com/content/partials/Exports.mdx",
@@ -27,9 +26,8 @@ export function calculate(n) { return n * 2; }
 
 Dynamic: {dates.${DATE}}`,
     options: {
-      enableModuleResolution: true,
       modules: { "date-fns": { format } },
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
     },
   });
 
@@ -38,15 +36,14 @@ Dynamic: {dates.${DATE}}`,
 
 {${DATE}}`,
     options: {
-      enableModuleResolution: true,
       modules: {},
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
     },
   });
 
   const guard = await evaluate({
     source: "Unreachable",
-    options: { modules: {} },
+    options: { disableNativeImportFallback: true },
   });
 
   return (
@@ -55,8 +52,8 @@ Dynamic: {dates.${DATE}}`,
       title="MRF · Module Resolution Feature"
       description={
         <>
-          <code>enableModuleResolution: true</code> with a <code>modules</code>{" "}
-          registry of preloaded namespaces.
+          A <code>modules</code> registry of preloaded namespaces; supplying
+          it, even empty, enables MRF.
         </>
       }
     >
@@ -76,11 +73,10 @@ Version: {version}
 
 Result: {calculate(5)}`}
           options={{
-            enableModuleResolution: true,
             modules: {
               "https://example.com/content/partials/Exports.mdx": exported.mod,
             },
-            nativeModuleImportFallback: false,
+            disableNativeImportFallback: true,
             mdxOptions: {
               baseUrl: "https://example.com/content/articles/exports.mdx",
             },
@@ -101,11 +97,10 @@ Scope: {format}
 
 Import: {formatDate(42)}`}
           options={{
-            enableModuleResolution: true,
             modules: {
               "example-format": { format: (n: number) => `value ${n}` },
             },
-            nativeModuleImportFallback: false,
+            disableNativeImportFallback: true,
             scope: { format: "scope format" },
           }}
         />
@@ -114,7 +109,7 @@ Import: {formatDate(42)}`}
         id="dynamic-mrf"
         title="Dynamic import() reads the registry"
         tests="A top-level await import() is served from the registry in registry-only mode."
-        setup={<code>{'export const dates = await import("date-fns") · nativeModuleImportFallback: false'}</code>}
+        setup={<code>{'export const dates = await import("date-fns") · disableNativeImportFallback: true'}</code>}
         expected={["Dynamic: January 15th, 2026"]}
       >
         <Outcome result={dynamicImport} />
@@ -123,18 +118,18 @@ Import: {formatDate(42)}`}
         id="missing-registration"
         title="Missing registration fails in registry-only mode"
         tests="With the fallback disabled, an unregistered package import is an error instead of a native import."
-        setup={<code>{"modules: {} · nativeModuleImportFallback: false"}</code>}
+        setup={<code>{"modules: {} · disableNativeImportFallback: true"}</code>}
         expected={['[module resolution in mdx] Module "date-fns" is not registered']}
       >
         <Outcome result={missing} />
       </Check>
       <Check
-        id="guard-modules"
-        title="modules without its flag is a configuration error"
-        tests="Supplying a registry does not enable MRF, even when it is empty."
-        setup={<code>{"{ modules: {} }"}</code>}
+        id="guard-fallback"
+        title="Disabling the native fallback needs a registry"
+        tests="disableNativeImportFallback without modules or sources is a configuration error: there is nothing to resolve imports from."
+        setup={<code>{"{ disableNativeImportFallback: true }"}</code>}
         expected={[
-          '[module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
+          '[module resolution in mdx] The "disableNativeImportFallback" option requires the "modules" or "sources" option.',
         ]}
       >
         <Outcome result={guard} />

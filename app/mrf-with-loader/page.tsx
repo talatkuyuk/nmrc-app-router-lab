@@ -26,7 +26,6 @@ export default async function Page() {
     source,
     components,
     options: {
-      enableModuleResolution: true,
       modules,
       parseFrontmatter: true,
       scope: {

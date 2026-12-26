@@ -20,14 +20,14 @@ export async function BaselineChecks() {
   return (
     <CheckGroup
       id="baseline"
-      title="Baseline · all feature flags off"
+      title="Baseline · no modules or sources"
       description="Standard RSC evaluation, without MRF, SCF or CAST."
     >
       <Check
         id="standard"
         title="Provider components are bound"
         tests="The component mapping passed to evaluate() styles Badge (purple) and h2 (dark green)."
-        setup={<code>evaluate({"{ components }"}) · no flags</code>}
+        setup={<code>evaluate({"{ components }"}) · no registries</code>}
         expected={["Standard RSC", "Bound heading"]}
       >
         <Content />

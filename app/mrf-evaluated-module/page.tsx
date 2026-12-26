@@ -28,9 +28,8 @@ export default async function Page() {
       source,
       components,
       options: {
-        enableModuleResolution: true,
         modules,
-        nativeModuleImportFallback: false,
+        disableNativeImportFallback: true,
         parseFrontmatter: true,
         scope: {
           author: "Alice",
@@ -56,9 +55,8 @@ export default async function Page() {
     source,
     components,
     options: {
-      enableModuleResolution: true,
       modules,
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
       parseFrontmatter: true,
       scope: {
         author: "Alice",

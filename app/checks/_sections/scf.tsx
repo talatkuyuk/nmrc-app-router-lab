@@ -31,7 +31,6 @@ export async function ScfChecks() {
 <Child />`,
     components,
     options: {
-      enableSourceComposition: true,
       sources: {
         "https://example.com/content/partials/Metadata.mdx": `---
 title: Child frontmatter
@@ -65,7 +64,6 @@ Unselected metadata: {typeof notSelected}`,
 
 <Shared />`,
     options: {
-      enableSourceComposition: true,
       sources: {
         "shared-note": `import Leaf from "./Leaf.mdx";
 
@@ -82,7 +80,7 @@ Shared note.
     source: `import { format } from "date-fns";
 
 Native: {format(new Date(2026, 0, 15), "PPP")}`,
-    options: { enableSourceComposition: true, sources: {} },
+    options: { sources: {} },
   });
 
   const dynamicReuse = await evaluate({
@@ -91,7 +89,6 @@ export const again = await import("./Shared.mdx");
 
 Same namespace: {String(again.default === Shared)}`,
     options: {
-      enableSourceComposition: true,
       sources: { [`${BASE}Shared.mdx`]: "Shared." },
       mdxOptions: { baseUrl: `${BASE}root.mdx` },
     },
@@ -105,7 +102,6 @@ Same namespace: {String(again.default === Shared)}`,
 
 Dynamic only: {later}`,
     options: {
-      enableSourceComposition: true,
       sources: { [`${BASE}Later.mdx`]: "Later." },
       mdxOptions: { baseUrl: `${BASE}root.mdx` },
     },
@@ -116,7 +112,6 @@ Dynamic only: {later}`,
 
 <A />`,
     options: {
-      enableSourceComposition: true,
       sources: {
         [`${BASE}A.mdx`]: `import B from "./B.mdx";\n\n<B />`,
         [`${BASE}B.mdx`]: `import A from "./A.mdx";\n\n<A />`,
@@ -130,8 +125,6 @@ Dynamic only: {later}`,
 
 <Same />`,
     options: {
-      enableModuleResolution: true,
-      enableSourceComposition: true,
       modules: { [`${BASE}Same.mdx`]: { default: () => "namespace" } },
       sources: { [`${BASE}Same.mdx`]: "raw" },
       mdxOptions: { baseUrl: `${BASE}root.mdx` },
@@ -140,7 +133,7 @@ Dynamic only: {later}`,
 
   const guard = await evaluate({
     source: "Unreachable",
-    options: { sources: {} },
+    options: { sourcesCompilation: "compile-once" },
   });
 
   const probeSource = await readFile(
@@ -151,7 +144,6 @@ Dynamic only: {later}`,
     source: probeSource,
     components,
     options: {
-      enableModuleResolution: true,
       modules: {},
       mdxOptions: { remarkPlugins: [remarkGfm], rehypePlugins: [rehypeSlug] },
     },
@@ -164,8 +156,8 @@ Dynamic only: {later}`,
       title="SCF · Source Composition Feature"
       description={
         <>
-          <code>enableSourceComposition: true</code> with a <code>sources</code>{" "}
-          registry of raw MDX strings that NMRC compiles itself.
+          A <code>sources</code> registry of raw MDX strings that NMRC compiles
+          itself; supplying it, even empty, enables SCF.
         </>
       }
     >
@@ -196,7 +188,7 @@ Dynamic only: {later}`,
         id="native-fallback"
         title="SCF alone falls back to native imports"
         tests="SCF does not enable MRF, so an unregistered package import is loaded by Node's native import()."
-        setup={<code>{"enableSourceComposition: true · no modules"}</code>}
+        setup={<code>{"sources: {} · no modules"}</code>}
         expected={["Native: January 15th, 2026"]}
       >
         <Outcome result={nativeFallback} />
@@ -244,12 +236,12 @@ Dynamic only: {later}`,
         <Outcome result={duplicate} />
       </Check>
       <Check
-        id="guard-sources"
-        title="sources without its flag is a configuration error"
-        tests="Supplying sources enables neither SCF nor SICF, even when it is empty."
-        setup={<code>{"{ sources: {} }"}</code>}
+        id="guard-compilation"
+        title="sourcesCompilation without sources is a configuration error"
+        tests="sourcesCompilation chooses how sources are compiled, so it needs sources, even an empty object."
+        setup={<code>{'{ sourcesCompilation: "compile-once" }'}</code>}
         expected={[
-          '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
+          '[source composition in mdx] The "sourcesCompilation" option requires the "sources" option.',
         ]}
       >
         <Outcome result={guard} />
@@ -273,8 +265,6 @@ import Evaluated from "./Evaluated.mdx";
 <Evaluated />`}
           components={components}
           options={{
-            enableModuleResolution: true,
-            enableSourceComposition: true,
             modules: {
               "https://example.com/content/Precompiled.mdx": PluginProbe,
               "https://example.com/content/Evaluated.mdx": probe.mod,
@@ -282,7 +272,7 @@ import Evaluated from "./Evaluated.mdx";
             sources: {
               "https://example.com/content/Raw.mdx": probeSource,
             },
-            nativeModuleImportFallback: false,
+            disableNativeImportFallback: true,
             mdxOptions: {
               baseUrl: "https://example.com/content/mixed.mdx",
               remarkPlugins: [remarkGfm],

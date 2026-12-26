@@ -34,12 +34,10 @@ export default async function Page() {
     source,
     components,
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
       sources,
-      enableModuleResolution: true,
+      sourcesCompilation: "compile-per-occurrence",
       modules: { "date-fns": { format } },
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
       parseFrontmatter: true,
       scope: {
         author: "Alice",
@@ -66,8 +64,8 @@ export default async function Page() {
       <section className="panel explain" data-testid="explain">
         Same plugins as <code>/scf-raw</code>, but SICF compiles every static{" "}
         <code>&lt;Note /&gt;</code> occurrence separately and gives each one a
-        Composition Zone. The prefix comes from{" "}
-        <code>getSourceZone(node).occurrenceId</code>, so the two copies get{" "}
+        source instance. The prefix comes from{" "}
+        <code>getSourceInstanceId(node)</code>, so the two copies get{" "}
         <code>note-heading-for-note</code> and{" "}
         <code>note-1-heading-for-note</code>. The composed remark TOC slugs the
         same prefixed text, so every link has exactly one target.

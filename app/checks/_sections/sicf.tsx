@@ -1,4 +1,4 @@
-import { evaluate, getSourceZone } from "next-mdx-remote-client/rsc";
+import { evaluate, getSourceInstance } from "next-mdx-remote-client/rsc";
 import { Check, CheckGroup, Outcome } from "../_components/check";
 
 const BASE = "https://example.com/content/checks/";
@@ -11,52 +11,54 @@ function textOf(node: MdastNode): string {
 }
 
 /**
- * An ordinary remark plugin (no CAST) that records the Composition Zone of
- * every compiled document: `<first heading>: <occurrenceId> (parent: …)`.
- * It also checks that the tree and its VFile report the same zone.
+ * An ordinary remark plugin (no CAST) that records the source instance of
+ * every compiled document: `<first heading>: <instanceId> (parent: …)`.
+ * It also checks that the tree and its VFile report the same instance.
  */
-function remarkCollectZones(log: string[]) {
+function remarkCollectInstances(log: string[]) {
   return (tree: MdastNode & { children: MdastNode[] }, file: object) => {
-    const zone = getSourceZone(file as Parameters<typeof getSourceZone>[0]);
+    const instance = getSourceInstance(file as Parameters<typeof getSourceInstance>[0]);
     const heading = tree.children.find((node) => node.type === "heading");
     const name = heading ? textOf(heading) : "(no heading)";
-    const where = zone
-      ? `${zone.occurrenceId} (parent: ${zone.parent?.occurrenceId ?? "root"})`
-      : "no zone";
-    const agrees = getSourceZone(tree as Parameters<typeof getSourceZone>[0]) === zone;
+    const where = instance
+      ? `${instance.instanceId} (parent: ${instance.parent?.instanceId ?? "root"})`
+      : "no instance";
+    const agrees =
+      getSourceInstance(tree as Parameters<typeof getSourceInstance>[0]) === instance;
     log.push(`${name}: ${where}${agrees ? "" : " (node and file disagree)"}`);
   };
 }
 
-/** Evaluates with SICF only (no MRF, no CAST) and collects the zones. */
+/** Evaluates with SICF only (no MRF, no CAST) and collects the instances. */
 async function evaluateSicf(source: string, sources: Record<string, string>) {
-  const zones: string[] = [];
+  const instances: string[] = [];
   const result = await evaluate({
     source,
     options: {
-      enableSourceInstanceComposition: true,
       sources,
+      sourcesCompilation: "compile-per-occurrence",
       mdxOptions: {
         baseUrl: `${BASE}root.mdx`,
-        remarkPlugins: [[remarkCollectZones, zones]],
+        remarkPlugins: [[remarkCollectInstances, instances]],
       },
     },
   });
-  return { result, zones };
+  return { result, instances };
 }
 
-function Zones({ zones }: { zones: string[] }) {
+function Instances({ instances }: { instances: string[] }) {
   return (
-    <p className="muted" data-testid="zones">
-      Zones: {zones.join(" | ")}
+    <p className="muted" data-testid="instances">
+      Instances: {instances.join(" | ")}
     </p>
   );
 }
 
 export async function SicfChecks() {
-  const both = await evaluate({
+  const invalid = await evaluate({
     source: "Unreachable",
-    options: { enableSourceComposition: true, enableSourceInstanceComposition: true },
+    // An untyped value, as from a configuration file.
+    options: { sources: {}, sourcesCompilation: "per-occurrence" as "compile-once" },
   });
 
   const withoutMrf = await evaluateSicf(
@@ -144,47 +146,48 @@ import Box from "./Box.mdx";
       title="SICF · Source Instance Composition Feature"
       description={
         <>
-          <code>enableSourceInstanceComposition: true</code> with raw{" "}
-          <code>sources</code>, without MRF or CAST. Each eligible static
-          occurrence is compiled separately and gets a Composition Zone (
-          <code>getSourceZone</code>). An ordinary remark plugin lists the zone
-          of every compiled document.
+          Raw <code>sources</code> with{" "}
+          <code>sourcesCompilation: &quot;compile-per-occurrence&quot;</code>,
+          without MRF or CAST. Each eligible static occurrence is compiled
+          separately and gets a source instance (<code>getSourceInstance</code>).
+          An ordinary remark plugin lists the instance of every compiled
+          document.
         </>
       }
     >
       <Check
-        id="sicf-guard-both"
-        title="SCF and SICF together are a configuration error"
-        tests="The two composition features are mutually exclusive."
-        setup={<code>{"{ enableSourceComposition: true, enableSourceInstanceComposition: true }"}</code>}
+        id="sicf-guard-compilation"
+        title="An unknown sourcesCompilation is a configuration error"
+        tests="sourcesCompilation selects SCF or SICF; any other value is rejected instead of falling back to one of them."
+        setup={<code>{'{ sources: {}, sourcesCompilation: "per-occurrence" }'}</code>}
         expected={[
-          '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
+          '[source composition in mdx] The "sourcesCompilation" option must be "compile-once" or "compile-per-occurrence".',
         ]}
       >
-        <Outcome result={both} />
+        <Outcome result={invalid} />
       </Check>
       <Check
         id="sicf-without-mrf"
         title="SICF composes raw sources without MRF"
-        tests="Two static <Note /> uses render from raw sources with no modules registry and no enableModuleResolution; each is its own instance."
-        setup={<code>{"{ enableSourceInstanceComposition: true, sources }"}</code>}
+        tests="Two static <Note /> uses render from raw sources with no modules registry; each is its own instance."
+        setup={<code>{'{ sources, sourcesCompilation: "compile-per-occurrence" }'}</code>}
         expected={["Note body.", "Note: note (parent: root)", "Note: note-1 (parent: root)"]}
       >
         <Outcome result={withoutMrf.result} />
-        <Zones zones={withoutMrf.zones} />
+        <Instances instances={withoutMrf.instances} />
       </Check>
       <Check
-        id="sicf-zones-without-cast"
-        title="Ordinary plugins read zones without CAST"
-        tests="Without enableComposedAst, getSourceZone(file) and getSourceZone(tree) return the same zone in an ordinary remark plugin; the root has none."
-        setup={<code>{"remarkPlugins: [[collectZones, log]] (not wrapped)"}</code>}
+        id="sicf-instances-without-cast"
+        title="Ordinary plugins read instances without CAST"
+        tests="Without a CAST wrapper, getSourceInstance(file) and getSourceInstance(tree) return the same instance in an ordinary remark plugin; the root has none."
+        setup={<code>{"remarkPlugins: [[collectInstances, log]] (not wrapped)"}</code>}
         expected={[
-          "Root: no zone",
+          "Root: no instance",
           "Note: note (parent: root)",
           "Note: note-1 (parent: root)",
         ]}
       >
-        <Zones zones={withoutMrf.zones} />
+        <Instances instances={withoutMrf.instances} />
       </Check>
       <Check
         id="sicf-dynamic-only"
@@ -208,32 +211,32 @@ import Box from "./Box.mdx";
         ]}
       >
         <Outcome result={privateBinding.result} />
-        <Zones zones={privateBinding.zones} />
+        <Instances instances={privateBinding.instances} />
       </Check>
       <Check
         id="sicf-module-only"
-        title="A module-only import gets no zone"
-        tests="Importing only a named export compiles Note.mdx once as an ordinary namespace, without a Composition Zone."
+        title="A module-only import gets no instance"
+        tests="Importing only a named export compiles Note.mdx once as an ordinary namespace, without a source instance."
         setup={<code>{'import { title } from "./Note.mdx"'}</code>}
-        expected={["Exported title: Note title", "Note: no zone"]}
+        expected={["Exported title: Note title", "Note: no instance"]}
       >
         <Outcome result={moduleOnly.result} />
-        <Zones zones={moduleOnly.zones} />
+        <Instances instances={moduleOnly.instances} />
       </Check>
       <Check
         id="sicf-ineligible"
-        title="Inline and dynamic JSX get no zone"
-        tests="An inline <Note /> and <Note /> inside {[1, 2].map(…)} are not eligible static occurrences: Note.mdx is compiled once, without a zone, and rendered three times."
+        title="Inline and dynamic JSX get no instance"
+        tests="An inline <Note /> and <Note /> inside {[1, 2].map(…)} are not eligible static occurrences: Note.mdx is compiled once, without an instance, and rendered three times."
         setup={<code>{"Inline <Note /> use. · {[1, 2].map((n) => <Note key={n} />)}"}</code>}
-        expected={["Inline [note] use.", "Root: no zone | (no heading): no zone"]}
+        expected={["Inline [note] use.", "Root: no instance | (no heading): no instance"]}
       >
         <Outcome result={ineligible.result} />
-        <Zones zones={ineligible.zones} />
+        <Instances instances={ineligible.instances} />
       </Check>
       <Check
         id="sicf-nested"
-        title="Nested occurrences record their parent zone"
-        tests="Root uses <Box /> twice and each Box uses <Note />: every Note's zone.parent is the Box occurrence that contains it."
+        title="Nested occurrences record their parent instance"
+        tests="Root uses <Box /> twice and each Box uses <Note />: every Note's instance.parent is the Box occurrence that contains it."
         setup={<code>{"Root → Box ×2 → Note"}</code>}
         expected={[
           "Box: box (parent: root)",
@@ -243,7 +246,7 @@ import Box from "./Box.mdx";
         ]}
       >
         <Outcome result={nested.result} />
-        <Zones zones={nested.zones} />
+        <Instances instances={nested.instances} />
       </Check>
     </CheckGroup>
   );

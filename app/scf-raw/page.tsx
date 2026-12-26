@@ -34,12 +34,9 @@ export default async function Page() {
     source,
     components,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources,
-      enableModuleResolution: true,
       modules: { "date-fns": { format } },
-      nativeModuleImportFallback: false,
+      disableNativeImportFallback: true,
       parseFrontmatter: true,
       scope: {
         author: "Alice",

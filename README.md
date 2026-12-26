@@ -1,6 +1,6 @@
 # Next.js 16 App Router — Module Resolution and Import
 
-Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.6`, intended to be placed alongside the existing consumers in [next-mdx-remote-client-consumers](https://github.com/talatkuyuk/next-mdx-remote-client-consumers).
+Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.17`, intended to be placed alongside the existing consumers in [next-mdx-remote-client-consumers](https://github.com/talatkuyuk/next-mdx-remote-client-consumers).
 
 Uses Next.js and `@next/mdx` 16.5.3, React 19.3.1, TypeScript 6.0.3 and Playwright 1.66.1. React and TypeScript are pinned; the other direct dependencies use caret ranges, and the committed `package-lock.json` fixes the installed versions. No NMRC source checkout, links or overrides are required. Trusted local MDX only; Node.js runtime, localhost.
 
@@ -32,24 +32,26 @@ Playwright runs against a production build, with and without JavaScript, on port
 | `tests/headings.spec.mjs` | 👉 on the `:target` heading without layout shift, duplicated-ID targeting, `#id` hover tooltips |
 | `tests/checks.spec.mjs` | Every `/checks` card, grouped by feature, plus style/count/hydration details |
 | `tests/native-fallback.spec.mjs` | Every `/native-fallback` probe; expectations depend on the deployment and the build (see below) |
-| `tests/footnotes.spec.mjs` | The merged footnote section, reading-order numbers, zone-prefixed IDs, unique targets, own-document definitions, a clicked reference/backlink round trip, the TOC and the browser report on `/footnotes-raw-glob` |
+| `tests/footnotes.spec.mjs` | The merged footnote section, reading-order numbers, instance-prefixed IDs, unique targets, own-document definitions, a clicked reference/backlink round trip, the TOC and the browser report on `/footnotes-raw-glob` |
 
  `npm run test:built` tests the current production build without rebuilding. `npm run validate` runs strict package and app typechecks, build, then browser tests. Apart from the `/footnotes-raw-glob` report, which is computed in the browser, the app contains no client-side feature requiring interactivity; the enabled-JS project checks the same rendered result and browser errors, not a separate hydration-state contract.
 
-## Feature flags (beta.6)
+## Features and options (beta.17)
 
-Since beta.5 every RSC composition feature is opt-in, and a registry supplied without its flag is a configuration error (even `{}`). Beta.6 adds SICF, which cannot be enabled together with SCF:
+Beta.17 removes the `enable*` flags of `evaluate()`. Supplying a registry, even `{}`, enables its feature, and `sourcesCompilation` chooses between SCF and SICF. `serialize()` keeps `enableModuleResolution`, because its `modules` are supplied later to `MDXClient`.
 
-| Option                                   | Registry  | Contents                                                                                                      |
-| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `enableModuleResolution` (MRF)           | `modules` | Preloaded namespaces (precompiled, evaluated, packages)                                                       |
-| `enableSourceComposition` (SCF)          | `sources` | Raw MDX strings that NMRC compiles once per source                                                            |
-| `enableSourceInstanceComposition` (SICF) | `sources` | Raw MDX strings that NMRC compiles once per static occurrence, each with a Composition Zone (`getSourceZone`) |
-| `enableComposedAst` (CAST)               | —         | Requires SCF or SICF; runs `operateInComposedAst` / `operateOnlyInComposedAst` plugins on the composed tree   |
+| Feature | Options | Contents |
+| ------- | ------- | -------- |
+| MRF | `modules` | Preloaded namespaces (precompiled, evaluated, packages) |
+| SCF | `sources` (`sourcesCompilation: "compile-once"`, the default) | Raw MDX strings that NMRC compiles once per source; `getSourceId` names the source of a node |
+| SICF | `sources` + `sourcesCompilation: "compile-per-occurrence"` | Raw MDX strings that NMRC compiles once per static occurrence, each with a source instance (`getSourceInstance`, `getSourceInstanceId`) |
+| CAST | `sources` + `operateInComposedAst` / `operateOnlyInComposedAst` | Wrapped plugins run on the composed tree; without `sources` they run on the document itself |
+
+`disableNativeImportFallback: true` (formerly `nativeModuleImportFallback: false`) turns an import missing from `modules` and `sources` into an error; it requires one of them. `sourcesCompilation` requires `sources` and must be one of the two values.
 
 ## Routes
 
-| Route                   | Flags             | Registry values                                              | Table of contents                                                               |
+| Route                   | Features          | Registry values                                              | Table of contents                                                               |
 | ----------------------- | ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | `/mrf-with-loader`      | MRF               | Two `@next/mdx` namespaces                                   | `remark-flexible-toc` as an ordinary plugin: root headings only                 |
 | `/mrf-evaluated-module` | MRF               | `date-fns` plus three `result.mod` namespaces                | `remark-flexible-toc` as an ordinary plugin: root headings only                 |
@@ -59,15 +61,15 @@ Since beta.5 every RSC composition feature is opt-in, and a registry supplied wi
 | `/sicf-raw-glob`        | SICF + CAST + MRF | Bundler-discovered raw strings; `date-fns` in `modules`      | `operateOnlyInComposedAst(rehype-flexible-toc)`: every occurrence, existing IDs |
 | `/checks`               | per card          | See below                                                    | —                                                                               |
 | `/native-fallback`      | MRF, SCF, SICF    | `@registry/greeting`; everything else is a native `import()` | —                                                                               |
-| `/footnotes-raw-glob`   | SICF + CAST       | Bundler-discovered raw strings from `content/runtime/footnotes/partials`; zone-prefixed footnotes merged into the root section | `operateOnlyInComposedAst(rehype-flexible-toc)`: article headings, then one "Footnotes" |
+| `/footnotes-raw-glob`   | SICF + CAST       | Bundler-discovered raw strings from `content/runtime/footnotes/partials`; instance-prefixed footnotes merged into the root section | `operateOnlyInComposedAst(rehype-flexible-toc)`: article headings, then one "Footnotes" |
 
-Route names start with the composition feature they exercise: `mrf-` for the module resolution feature (a namespace from the `@next/mdx` loader, or the `result.mod` of a manually evaluated module), `scf-` for the source composition feature and `sicf-` for the source instance composition feature (beta.6). Each `sicf-` route uses the same plugins as its `scf-` counterpart, so the only difference is the composition feature: `/sicf-raw` uses `remark-flexible-toc` + `rehype-flexible-slug`, `/sicf-raw-glob` uses `rehype-flexible-slug` + `rehype-flexible-toc`. Both `-raw-glob` routes share the bundler discovery in `lib/raw-partials.ts`; `/footnotes-raw-glob` discovers its own content with `lib/footnote-partials.ts` (Webpack: `lib/footnote-partials.webpack.ts`).
+Route names start with the composition feature they exercise: `mrf-` for the module resolution feature (a namespace from the `@next/mdx` loader, or the `result.mod` of a manually evaluated module), `scf-` for the source composition feature and `sicf-` for the source instance composition feature. Each `sicf-` route uses the same plugins as its `scf-` counterpart, so the only difference is the composition feature: `/sicf-raw` uses `remark-flexible-toc` + `rehype-flexible-slug`, `/sicf-raw-glob` uses `rehype-flexible-slug` + `rehype-flexible-toc`. Both `-raw-glob` routes share the bundler discovery in `lib/raw-partials.ts`; `/footnotes-raw-glob` discovers its own content with `lib/footnote-partials.ts` (Webpack: `lib/footnote-partials.webpack.ts`).
 
 The first method uses `content/precompiled/`, the others use `content/runtime/`. The runtime methods share byte-identical source files. All methods use the tutorial's same logical URL keys, independent of filesystem paths. Options are inline at each call site. There is no component wrapper, prop forwarding in the raw/evaluated approaches, or registry reconstruction of an evaluated namespace.
 
-Both `Introduction.mdx` partials also import `format` from the `date-fns` package and render a fixed date (`Published on January 15th, 2026.`), so every method resolves a package import inside a nested child, not only MDX imports. The precompiled partial is bundled by `@next/mdx`; the runtime methods register only `{ format }` under the exact `"date-fns"` specifier with `nativeModuleImportFallback: false`, so a missing registration fails instead of silently using Node's native import.
+Both `Introduction.mdx` partials also import `format` from the `date-fns` package and render a fixed date (`Published on January 15th, 2026.`), so every method resolves a package import inside a nested child, not only MDX imports. The precompiled partial is bundled by `@next/mdx`; the runtime methods register only `{ format }` under the exact `"date-fns"` specifier with `disableNativeImportFallback: true`, so a missing registration fails instead of silently using Node's native import.
 
-All six routes call `evaluate()` so the page can read the TOC from `result.scope` (`vfileDataIntoScope: "toc"`), and use `rehype-flexible-slug` (also in `next.config.mjs` for `@next/mdx`). Its `prefix` comes from `lib/document-prefix.ts`. On the SCF routes, `getPrefix` uses `getNodeDocumentId` and adds the raw source name (`note-…`, `disclaimer-…`), which only exists with effective CAST. On the SICF routes, `getZonePrefix` uses `getSourceZone(node).occurrenceId` and adds the source occurrence (`note-…`, `note-1-…`). Without a composition feature IDs are unprefixed. The shared `<Toc />` component (`components/toc.tsx`, titled *Table of Contents*) numbers each entry from the plugin's `numbering`, dropping the skipped h1 position (`1.`, `2.`, `2.1.`). `tests/toc.spec.mjs` also counts how many article elements carry each linked ID:
+All six routes call `evaluate()` so the page can read the TOC from `result.scope` (`vfileDataIntoScope: "toc"`), and use `rehype-flexible-slug` (also in `next.config.mjs` for `@next/mdx`). Its `prefix` comes from `lib/document-prefix.ts`. On the SCF routes, `getPrefix` uses `getSourceId` and adds the raw source name (`note-…`, `disclaimer-…`). On the SICF routes, `getZonePrefix` uses `getSourceInstanceId` and adds the source instance (`note-…`, `note-1-…`). Without a composition feature IDs are unprefixed. The shared `<Toc />` component (`components/toc.tsx`, titled *Table of Contents*) numbers each entry from the plugin's `numbering`, dropping the skipped h1 position (`1.`, `2.`, `2.1.`). `tests/toc.spec.mjs` also counts how many article elements carry each linked ID:
 
 - `/mrf-with-loader` and `/mrf-evaluated-module` (first and second way, SCF/CAST off): partial headings render but never reach the root TOC.
 - `/scf-raw` (third way): the composed remark TOC re-slugs headings, so the second `Heading For Note` becomes `#note-heading-for-note-1`, which has **no target**, while the DOM has `note-heading-for-note` twice (`Note.mdx` is one module rendered twice).
@@ -84,17 +86,17 @@ The `/checks` route shows one card per check: what it tests, its setup, the expe
 
 | Group | Cards |
 | --- | --- |
-| Baseline (flags off) | provider binding, component override |
-| MRF | named exports, import alias vs scope, dynamic `import()` from the registry, missing registration in registry-only mode, `modules` without flag |
-| SCF | inherited scope/frontmatter/VFile metadata, bare key (`"shared-note"`), native fallback with SCF alone, dynamic `import()` reusing a prepared source, dynamically-only reached source, circular dependency, same key in both registries, `sources` without flag, mixed precompiled/raw/evaluated registry |
-| SICF | SCF and SICF together, composition without MRF, zones in ordinary plugins without CAST, dynamic-only raw import, `import()` of a private instance key, module-only import (no zone), inline and `.map()` JSX (no zone), nested `zone.parent` |
-| CAST | `operateOnlyInComposedAst` across documents, `operateInComposedAst` in both phases vs only composed, composed HAST IDs, `enableComposedAst` without SCF or SICF |
+| Baseline (no registry) | provider binding, component override |
+| MRF | named exports, import alias vs scope, dynamic `import()` from the registry, missing registration in registry-only mode, `disableNativeImportFallback` without a registry |
+| SCF | inherited scope/frontmatter/VFile metadata, bare key (`"shared-note"`), native fallback with SCF alone, dynamic `import()` reusing a prepared source, dynamically-only reached source, circular dependency, same key in both registries, `sourcesCompilation` without `sources`, mixed precompiled/raw/evaluated registry |
+| SICF | unknown `sourcesCompilation` value, composition without MRF, instances in ordinary plugins without CAST, dynamic-only raw import, `import()` of a private instance key, module-only import (no instance), inline and `.map()` JSX (no instance), nested `instance.parent` |
+| CAST | `operateOnlyInComposedAst` across documents, `operateInComposedAst` in both phases vs only composed, composed HAST IDs, `operateOnlyInComposedAst` without `sources` (runs on the document) |
 | Merged footnotes | identical definitions as one entry in the generated section (a source used twice, the same text under different names, `*x*` vs `_x_` with a line break; case counts), reading-order numbers, TOC entry, unique targets, click round trip; references without a definition in their own file and escaped `[^name]` stay text; no footnotes anywhere (no section); MDX expression, JSX and footnote reference in a source definition (errors) |
 | CSR | `serialize({ enableModuleResolution })` + `MDXClient` with a client-side `modules` registry, SSR and hydration |
 
 Duplicate `plugin-probe` IDs in the mixed card are intentional: ordinary plugins operate on separate document ASTs.
 
-`src/public-types.tsx` is a strict declaration probe for the package's public entry points, including the `Sources` type, feature flags, CAST helpers and the beta.6 `getSourceZone` / `SourceZone`.
+`src/public-types.tsx` is a strict declaration probe for the package's public entry points, including the `Sources` and `SourcesCompilation` types, the registry options, CAST helpers, `getSourceId` and the beta.17 `getSourceInstance` / `getSourceInstanceId` / `SourceInstance`.
 
 ## Merged footnotes
 
@@ -102,7 +104,7 @@ Duplicate `plugin-probe` IDs in the mixed card are intentional: ordinary plugins
 
 Why it is needed: with default GFM footnotes, every compiled document renders its own `<section data-footnotes>` with the same IDs (`user-content-fn-info`, `user-content-fnref-info`, `footnote-label`) and numbers its footnotes from 1. Every reference then leads to the first definition on the page, every `aria-describedby` points to a label that exists several times, and the composed TOC lists one "Footnotes" label per document. `remarkRehypeOptions.clobberPrefix` cannot help: it accepts only one string for every document, and `footnote-label` is hardcoded in `mdast-util-to-hast` (upstream request: [syntax-tree/mdast-util-to-hast#78](https://github.com/syntax-tree/mdast-util-to-hast/issues/78)). These rehype plugins fix this without NMRC changes:
 
-- `rehypeZoneFootnotes` (ordinary plugin, once per document) prefixes footnote IDs and their links with the zone of the occurrence (`getSourceZone`), for example `note-1-user-content-fn-info`. The root document has no zone and keeps the default IDs.
+- `rehypeZoneFootnotes` (ordinary plugin, once per document) prefixes footnote IDs and their links with the instance of the occurrence (`getSourceInstanceId`), for example `note-1-user-content-fn-info`. The root document has no instance and keeps the default IDs.
 - `rehypeCollectFootnotes` (ordinary plugin) removes the footnote sections of every document and keeps their definitions. Identical definitions become one entry, which keeps the ID of the first one compiled (the root's, if it has one); every reference links to its entry, and every `aria-describedby` points to `footnote-label`. A placeholder at the end of the root renders the merged section: a copy of the first generated section (so the label keeps the `footnoteLabel*` options) with `id="footnote-label"` and all entries, or nothing when no document has a footnote.
 - `rehypeNumberFootnotes` (inside `operateOnlyInComposedAst`) numbers the entries in reading order, which only the composed tree has, and records every reference to each one. It also replaces the placeholder in the composed tree with the section it renders, so a TOC plugin placed after it lists "Footnotes". The backlinks are regenerated with the same markup as `mdast-util-to-hast`, one per reference from any document. `withFootnotes(components)` adds the components that render the numbers and the section (with `hast-util-to-jsx-runtime`, a direct dependency for that reason). `createMergedFootnotes()` runs once per request, inside the page.
 
@@ -125,7 +127,7 @@ The browser report under the article lists every reference, its targets, what it
 
 ## Native module import fallback
 
-`/native-fallback` runs one `evaluate()` per probe, so a failing import never hides another result. It covers eight modes: MRF; SCF and SICF, each without MRF, with MRF, and with MRF and `nativeModuleImportFallback: false`; and MRF with the fallback disabled. Each mode imports four targets, statically and with `import()`, from the root document and from a nested raw source:
+`/native-fallback` runs one `evaluate()` per probe, so a failing import never hides another result. It covers eight modes: MRF; SCF and SICF, each without MRF, with MRF, and with MRF and `disableNativeImportFallback: true`; and MRF with the fallback disabled. Each mode imports four targets, statically and with `import()`, from the root document and from a nested raw source:
 
 - the Node.js built-in `node:path`
 - the npm package `date-fns`
@@ -152,4 +154,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.6` with Node 24.22.3: strict package and app typechecks, production builds and all 208 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.17` with Node 24.22.3: strict package and app typechecks, production builds and all 208 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.

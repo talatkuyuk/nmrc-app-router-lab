@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import type { MDXComponents } from "mdx/types";
-import { getSourceZone } from "next-mdx-remote-client/rsc";
+import { getSourceInstance } from "next-mdx-remote-client/rsc";
 
 type Node = {
   type: string;
@@ -25,12 +25,13 @@ const isSection = (node: Node) =>
   node.tagName === "section" && "dataFootnotes" in (node.properties ?? {});
 const targetOf = (reference: Node) => String(reference.properties?.href).slice(1);
 const isSource = (file: object) =>
-  Boolean(getSourceZone(file as Parameters<typeof getSourceZone>[0]));
+  Boolean(getSourceInstance(file as Parameters<typeof getSourceInstance>[0]));
 
 /**
  * Gathers the GFM footnotes of all composed documents in one "Footnotes"
  * section at the end of the root document, numbered in reading order. Needs
- * SICF + CAST and the unique IDs of `rehypeZoneFootnotes`.
+ * SICF (`sourcesCompilation: "compile-per-occurrence"`) and the unique IDs of
+ * `rehypeZoneFootnotes`.
  *
  * Every document is plain GFM with its own definitions. Definitions that look
  * the same to the reader are one footnote, whatever their names and documents:
@@ -121,7 +122,7 @@ export function createMergedFootnotes() {
     const section = structuredClone(model);
     for (const child of section.children ?? []) {
       if (child.tagName === "ol") child.children = [...references].map(createItem);
-      // Its ID has a zone prefix if the model is from a source.
+      // Its ID has an instance prefix if the model is from a source.
       else if (child.properties?.id) child.properties.id = LABEL_ID;
     }
     return section;

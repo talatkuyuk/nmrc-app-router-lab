@@ -1,15 +1,15 @@
-import { getNodeDocumentId, getSourceZone } from "next-mdx-remote-client/rsc";
+import { getSourceId, getSourceInstanceId } from "next-mdx-remote-client/rsc";
 
 /**
  * SCF heading ID prefix: the node's source document.
  *
- * With effective CAST, nodes from raw `sources` carry their registry key
- * (for example `.../partials/Note.mdx` -> `note-`). Every occurrence of one
- * source shares it. Root nodes, and every node when SCF/CAST is off, have no
- * document identity and get no prefix.
+ * With `sources`, nodes from raw sources carry their registry key (for
+ * example `.../partials/Note.mdx` -> `note-`). Every use of one source shares
+ * it. Root nodes, and every node without `sources`, have no source ID and get
+ * no prefix.
  */
 export function getPrefix(node: object): string {
-  const id = getNodeDocumentId(node);
+  const id = getSourceId(node as Parameters<typeof getSourceId>[0]);
   const name = id
     ?.split("/")
     .pop()
@@ -18,13 +18,14 @@ export function getPrefix(node: object): string {
 }
 
 /**
- * SICF heading ID prefix: the node's source occurrence.
+ * SICF heading ID prefix: the node's source instance.
  *
- * Each static occurrence of a raw source has its own Composition Zone, so the
- * two `Note.mdx` occurrences get `note-` and `note-1-`. Zones exist in ordinary
- * plugins even without CAST. Root nodes have no zone and get no prefix.
+ * With `sourcesCompilation: "compile-per-occurrence"`, each static use of a
+ * raw source has its own instance, so the two `Note.mdx` uses get `note-` and
+ * `note-1-`. Instances exist in ordinary plugins as well as in the composed
+ * AST. Root nodes have no instance and get no prefix.
  */
 export function getZonePrefix(node: object): string {
-  const zone = getSourceZone(node as Parameters<typeof getSourceZone>[0]);
-  return zone ? `${zone.occurrenceId}-` : "";
+  const instanceId = getSourceInstanceId(node as Parameters<typeof getSourceInstanceId>[0]);
+  return instanceId ? `${instanceId}-` : "";
 }

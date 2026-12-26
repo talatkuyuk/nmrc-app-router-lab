@@ -51,7 +51,7 @@ export default function Page() {
         </h2>
         <p>
           SICF compiles every static occurrence of a raw partial separately, so
-          each one gets its own Composition Zone and heading IDs.
+          each one gets its own source instance and heading IDs.
         </p>
       </section>
       <section className="panel">
