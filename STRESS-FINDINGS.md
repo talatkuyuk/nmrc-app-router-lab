@@ -21,7 +21,7 @@ Severity is for a typical site:
 | ID | Severity | Where | One line |
 | --- | --- | --- | --- |
 | S12 | high | `/stress/listing` | A module-level `scope` object is mutated by `vfileDataIntoScope`; concurrent documents get the same `result.scope`, so the first post shows the second post's TOC. |
-| S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. |
+| S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. Fixed for own components with `recma-mdx-import-react` (`/stress/native-hooks-runtime`). |
 | S9 | high | `/stress/errors`, `/stress/errors/frontmatter` | Invalid YAML in the root frontmatter rejects `evaluate()` and bypasses `MDXRemote`'s `onError`; in a partial the error does not name the partial. |
 | S8 | medium | `/stress/errors` | `export const title` in a partial plus `scope.title` on the page: `Identifier 'title' has already been declared`, without the document or the cause. |
 | S10 | medium | `/stress/errors`, `/stress/errors/missing-component` | A missing component is not reported by `evaluate()`; it fails at render time, so `onError` cannot handle it. |
@@ -54,7 +54,15 @@ Severity is for a typical site:
   - The page answers 500 and `error.tsx` shows the redacted error.
   - A component without hooks (`StaticBadge`) renders, which makes the problem look random.
 - **Impact.** Any component library loaded through the fallback breaks as soon as it uses hooks or context.
-- **Proposal (NMRC docs).** State plainly that natively imported modules must not render React components: register components through `modules`, and use native imports for plain utilities only. A development warning when a natively imported namespace exports functions that return React elements is possible, but heuristic.
+- **Fix for own components: `recma-mdx-import-react`** (`/stress/native-hooks-runtime`, verified with Turbopack and Webpack).
+  - The plugin adds `const React = arguments[0].React` and passes `runtimeProps: { React }` to every default-imported local component (`.js`, `.mjs`, `.cjs`, `.jsx`).
+  - A component that calls `runtimeProps.React.useId()` renders, both without a registry and with `modules: {}`. NMRC's MRF compiler checks accept the plugin.
+  - Limits:
+    - The component must be written for it (take `React` from `props.runtimeProps`, not from its own `import "react"`).
+    - It must be the module's default export: named imports (`import { Badge } from "./badges.mjs"`) are not detected.
+    - Third-party libraries that import `react` themselves are not fixed.
+- **Proposal (NMRC docs).** Document the two ways: register components through `modules`, or write native components for `recma-mdx-import-react`. Use native imports for plain utilities otherwise.
+- **Proposal (`recma-mdx-import-react`).** Also detect named imports of local modules (`const {Badge} = await import(…)`), so that a module can export several components.
 - **Workaround.** Register the component module: `modules: { "./badges.mjs": badges }`.
 
 ### S9 — Invalid frontmatter escapes error handling (high)

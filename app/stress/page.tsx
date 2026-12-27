@@ -6,6 +6,7 @@ const ROUTES = [
   ["/stress/blog", "Blog post", "SCF: repeated bio, child frontmatter, named export, components shadowing, plugin data, .md partial"],
   ["/stress/modules", "Module resolution", "MRF: Client and async Server Components, registry mistakes, native modules"],
   ["/stress/native-hooks", "Native module with a hook", "MRF: a natively imported component that calls useId()"],
+  ["/stress/native-hooks-runtime", "Native module with a hook, fixed", "recma-mdx-import-react: the component calls useId() on runtimeProps.React"],
   ["/stress/errors", "Developer mistakes", "Where errors surface and what the messages say"],
   ["/stress/errors/missing-component", "Missing component", "Render-time error with MDXRemote and onError"],
   ["/stress/errors/frontmatter", "Invalid root frontmatter", "MDXRemote with onError and invalid YAML"],

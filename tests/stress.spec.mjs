@@ -32,6 +32,7 @@ const CARDS = {
     "errors-on-error-control",
   ],
   "/stress/listing": ["listing-duplicate-ids", "listing-shared-scope"],
+  "/stress/native-hooks-runtime": ["native-runtime-react-plain", "native-runtime-react-mrf"],
 };
 
 const ids = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.id));
@@ -50,7 +51,7 @@ async function expectCard(page, id, testInfo) {
 
 test("index lists every stress route", async ({ page }) => {
   await visit(page, "/stress");
-  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(9);
+  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(10);
 });
 
 for (const [route, cards] of Object.entries(CARDS)) {
@@ -199,5 +200,15 @@ test.describe("/stress/listing", () => {
   test("Finding S11: the Summary heading ID repeats across the two documents", async ({ page }) => {
     await visit(page, "/stress/listing");
     await expect(page.locator('[id="summary-summary"]')).toHaveCount(2);
+  });
+});
+
+test.describe("/stress/native-hooks-runtime", () => {
+  test("S13 fix: both native badges render with a useId() ID", async ({ page }) => {
+    await visit(page, "/stress/native-hooks-runtime");
+    const badges = page.locator('[data-badge="runtime-id"]');
+    await expect(badges).toHaveCount(2);
+    // A useId() value, for example "_S_1_" in Server Components.
+    for (const id of await ids(badges)) expect(id).toMatch(/^_[A-Za-z]+_\w+_$/);
   });
 });

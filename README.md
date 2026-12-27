@@ -22,7 +22,7 @@ Production Turbopack: `npm run build && npm start`.
 
 Webpack (macOS/Linux): `npm run validate:webpack` or `npm run dev:webpack`. The Webpack scripts select the separate loader configuration using `NMRC_BUNDLER=webpack`. The scoped `react-server` resolver rule for precompiled RSC MDX follows the existing NMRC Webpack tutorial. For the `-raw-glob` routes, Webpack loads `content/runtime/partials/*.mdx` as `asset/source` and swaps `lib/raw-partials.ts` (Turbopack `import.meta.glob`) for `lib/raw-partials.webpack.ts` (`import.meta.webpackContext`). Both `/scf-raw-glob` and `/sicf-raw-glob` use it.
 
-Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 250 browser tests (125 per browser mode), organized as:
+Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 254 browser tests (127 per browser mode), organized as:
 
 | File | Covers |
 | --- | --- |
@@ -128,7 +128,7 @@ The browser report under the article lists every reference, its targets, what it
 
 ## Stress routes
 
-`/stress` adds routes with realistic content (`content/stress/`) and common mistakes, to find where NMRC breaks or surprises in the App Router: a documentation article (SICF + CAST), a partial used inside a sentence, a blog post (SCF), module resolution with Client and async Server Components, a native component module with a hook, developer mistakes and their error reporting, and two documents on one page. The existing routes are unchanged. The plan is in `STRESS-TEST-PLAN.md`; the findings, their impact and proposed fixes are in `STRESS-FINDINGS.md`. The tests assert the observed behavior, so a fixed NMRC makes the corresponding test fail and the finding can be closed. The routes that fail by design (hydration error, render-time errors answering 500) are tested with Playwright's plain `test` and assert those errors explicitly instead of the shared no-browser-errors rule.
+`/stress` adds routes with realistic content (`content/stress/`) and common mistakes, to find where NMRC breaks or surprises in the App Router: a documentation article (SICF + CAST), a partial used inside a sentence, a blog post (SCF), module resolution with Client and async Server Components, a native component module with a hook (and its fix with `recma-mdx-import-react`), developer mistakes and their error reporting, and two documents on one page. The existing routes are unchanged. The plan is in `STRESS-TEST-PLAN.md`; the findings, their impact and proposed fixes are in `STRESS-FINDINGS.md`. The tests assert the observed behavior, so a fixed NMRC makes the corresponding test fail and the finding can be closed. The routes that fail by design (hydration error, render-time errors answering 500) are tested with Playwright's plain `test` and assert those errors explicitly instead of the shared no-browser-errors rule.
 
 ## Native module import fallback
 
@@ -159,4 +159,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.17` with Node 24.22.3: strict package and app typechecks, production builds and all 250 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.17` with Node 24.22.3: strict package and app typechecks, production builds and all 254 Playwright tests pass with both Turbopack and Webpack. The 24 `/native-fallback` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
