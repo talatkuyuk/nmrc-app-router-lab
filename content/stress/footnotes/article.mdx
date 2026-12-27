@@ -1,0 +1,13 @@
+export const team = "Docs";
+export const today = new Date().getFullYear();
+export const stamp = () => new Date().toISOString().slice(0, 10);
+
+# Article
+
+Kurulum adımları[^1], sorumlu kişi[^2], ekip[^3], yıl[^4], damga[^5].
+
+[^1]: Bkz. <Badge color="blue">kurulum rehberi</Badge>.
+[^2]: Hazırlayan: {owner}.
+[^3]: Ekip: <Badge color="green">{team}</Badge>.
+[^4]: Son güncelleme: {today}.
+[^5]: Damga: {stamp()}.

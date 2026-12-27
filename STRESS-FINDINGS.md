@@ -2,7 +2,7 @@
 
 Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
 
-Environment: next-mdx-remote-client 3.1.0-beta.17 (published), Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds with Turbopack and Webpack. NMRC was not modified.
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.0, react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds with Turbopack and Webpack. NMRC was not modified.
 
 Legend:
 
@@ -21,7 +21,9 @@ Severity is for a typical site:
 | ID | Severity | Where | One line |
 | --- | --- | --- | --- |
 | S12 | high | `/stress/listing` | A module-level `scope` object is mutated by `vfileDataIntoScope`; concurrent documents get the same `result.scope`, so the first post shows the second post's TOC. |
-| S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. Fixed for own components with `recma-mdx-import-react` (`/stress/native-hooks-runtime`). |
+| S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. Fixed with `recma-mdx-import-react` (components written for it) and `recma-mdx-share-react` (ordinary components), see `/stress/native-hooks-runtime`. |
+| S14 | medium | `/stress/native-load-order` | With `recma-mdx-share-react`, the first import of a native module decides its React for the whole process, with or without the plugin. |
+| S15 | medium | `/stress/third-party` | `recma-mdx-share-react` replaces missing React exports with throwing functions, so `react-icons` fails while loading (`React.createContext && …`). |
 | S9 | high | `/stress/errors`, `/stress/errors/frontmatter` | Invalid YAML in the root frontmatter rejects `evaluate()` and bypasses `MDXRemote`'s `onError`; in a partial the error does not name the partial. |
 | S8 | medium | `/stress/errors` | `export const title` in a partial plus `scope.title` on the page: `Identifier 'title' has already been declared`, without the document or the cause. |
 | S10 | medium | `/stress/errors`, `/stress/errors/missing-component` | A missing component is not reported by `evaluate()`; it fails at render time, so `onError` cannot handle it. |
@@ -61,9 +63,42 @@ Severity is for a typical site:
     - The component must be written for it (take `React` from `props.runtimeProps`, not from its own `import "react"`).
     - It must be the module's default export: named imports (`import { Badge } from "./badges.mjs"`) are not detected.
     - Third-party libraries that import `react` themselves are not fixed.
-- **Proposal (NMRC docs).** Document the two ways: register components through `modules`, or write native components for `recma-mdx-import-react`. Use native imports for plain utilities otherwise.
-- **Proposal (`recma-mdx-import-react`).** Also detect named imports of local modules (`const {Badge} = await import(…)`), so that a module can export several components.
-- **Workaround.** Register the component module: `modules: { "./badges.mjs": badges }`.
+- **Fix for ordinary components: `recma-mdx-share-react` 1.0.0** (`/stress/native-hooks-runtime`, Node.js 22.15 or later).
+  - The plugin adds one statement that hands `arguments[0]` (the React and JSX runtime of the page) to a `module.registerHooks` hook. The hook answers `react`, `react/jsx-runtime` and `react/jsx-dev-runtime` for the modules that MDX imports and for the modules that those import.
+  - The unchanged `IdBadge` (`import { useId } from "react"`) renders as a named import without a registry, as a default import with `modules: {}`, in a partial (SCF), and in two instances of a partial (SICF, each with its own `useId()` value).
+  - Limits: Server Components have no `useState`, `useEffect` or `createContext` (the plugin names the function in its error); Node.js cannot load `.jsx`/`.tsx`; Node.js loads a module once, so the first import decides its React (S14); the throwing replacements break feature checks in libraries (S15).
+- **Proposal (NMRC docs).** Done in NMRC: README "Passing components to MDX" and "Components and hooks" in `docs/module-resolution.md`. beta.18 adds `debug: { nativeImports: true }`, which prints each import that is not in `modules` or `sources` before Node.js loads it; observed in the server log: `[next-mdx-remote-client] native import: "file:///…/share/badges.mjs" is not in "modules" or "sources", so Node.js loads it`.
+- **Workaround.** Register the component module under the URL that NMRC resolves the import to, not the text after `from`: a relative import is resolved against `baseUrl` first.
+
+  ```ts
+  import * as badges from "./badges.mjs";
+  const modules = { [new URL("./badges.mjs", baseUrl).href]: badges };
+  ```
+
+  With the key `"./badges.mjs"` the import misses the registry and silently uses the native fallback. `disableNativeImportFallback: true` shows the key that NMRC looks for. (An earlier version of this file gave `modules: { "./badges.mjs": badges }`, which is wrong.)
+
+### S14 — The first import of a native module decides its React (medium, recma-mdx-share-react)
+
+- **Scenario.** `/stress/native-load-order`: two documents import the same local module, one with `recma-mdx-share-react` and one without. The module reports which React copy it got. `a.mjs` is imported first without the plugin, `b.mjs` first with it.
+- **Observed.**
+  - `a.mjs` keeps `node_modules` React for the later document with the plugin, so a hook in it would still crash.
+  - `b.mjs` keeps the page React for the later document without the plugin.
+  - A module that failed to load stays failed for the process: after the S15 error, the same import without the plugin returns the same error (prototype, not a permanent test).
+  - The result depends on which route the process renders first. In this project, other routes import `content/stress/native/badges.mjs` without the plugin, so the plugin cards use a copy (`share/badges.mjs`).
+- **Impact.** Enabling the plugin for some documents and not for others gives results that depend on request order and on restarts.
+- **Proposal (`recma-mdx-share-react` docs).** State that the plugin must be enabled for every document of the process that imports a module, or for none, and that a module the application already loaded outside the bundler keeps its first React.
+
+### S15 — The plugin's throwing replacements break feature checks (medium, recma-mdx-share-react)
+
+- **Scenario.** `/stress/third-party`: MDX imports `{ FaGithub }` from `react-icons/fa` (5.7.0) without a registry.
+- **Observed.**
+  - With the plugin, loading the module fails: `react-icons` runs `React.createContext && React.createContext(…)`, and the plugin replaces `createContext`, which the page React lacks, with a function that throws. `evaluate()` returns `[recma-mdx-share-react] React.createContext is not available here…`.
+  - The same library bundled by the application works (control card): the React of Server Components has no `createContext`, so the check skips the context.
+  - Without the plugin (prototype): the route answers 500 with `Functions cannot be passed directly to Client Components … {children: function}`. `react-icons` renders `<IconContext.Consumer>` with a function child, which the RSC renderer rejects.
+  - With `serverExternalPackages: ["react-icons"]` (prototype): the application's own `<FaGithub />` fails with the same error, and the MDX import gets the module that the application loaded, in both orders. This is a property of `react-icons` as an external package in Server Components, not of NMRC; the configuration is not kept.
+- **Impact.** A popular library that works in Server Components when bundled cannot be imported natively, with or without the plugin.
+- **Proposal (`recma-mdx-share-react`).** Leave the exports that the page React lacks `undefined`, as the React of Server Components does, at least for non-hook APIs such as `createContext`, and keep the throwing replacement only for hooks (`use…`). Feature checks would then behave as in a bundled Server Component. Not verified, since the plugin is not modified here.
+- **Recommendation.** Register third-party libraries through `modules`; the plugin is for components that cannot be registered.
 
 ### S9 — Invalid frontmatter escapes error handling (high)
 
@@ -99,7 +134,7 @@ Severity is for a typical site:
 
 - **Scenario.** `{showFaq && <Faq />}`, a common way to show a section conditionally.
 - **Observed.** The FAQ renders, but:
-  - it is not a SICF instance (no ID prefix, and `getSourceId` gives no document: the headings look like root headings);
+  - it is not a SICF instance (no ID prefix). In beta.17 `getSourceId` gave no document, so the headings looked like root headings; since beta.18 it names `Faq.mdx`;
   - it is not composed, so its headings are not in the TOC.
   - Nothing warns.
 - **Impact.** The TOC is silently incomplete, and IDs can collide with root headings.

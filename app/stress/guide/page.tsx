@@ -97,11 +97,11 @@ export default async function Page() {
         <Check
           id="guide-conditional"
           title="Finding S2 · A conditional partial is rendered but missing from the TOC"
-          tests="{showFaq && <Faq />} renders the FAQ, but the use is inside an expression: it is not an instance (no prefix) and it is not composed, so its headings are not in the TOC. Nothing warns."
+          tests="{showFaq && <Faq />} renders the FAQ, but the use is inside an expression: it is not an instance (no prefix) and it is not composed, so its headings are not in the TOC. Nothing warns. Since beta.18, getSourceId names Faq.mdx for its headings (beta.17: root)."
           setup={<code>{"{showFaq && <Faq />} · scope: { showFaq: true }"}</code>}
           expected={[
             "Rendered: frequently-asked-questions, does-acme-cli-support-windows",
-            "Document: root",
+            "Document: Faq.mdx",
             "In TOC: no",
           ]}
         >

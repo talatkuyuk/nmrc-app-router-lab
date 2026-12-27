@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { components } from "@/components/mdx";
 import * as counter from "@/components/stress/counter";
 import * as stats from "@/components/stress/stats";
+import * as badge from "@/components/stress/badge";
 import { Check, CheckGroup, Outcome } from "../../checks/_components/check";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,13 @@ export default async function Page() {
 Repository: <Stats repo="acme/cli" />`,
     components,
     options: { modules: { "@/components/stats": stats }, disableNativeImportFallback: true },
+  });
+
+  const hookComponent = await evaluate({
+    source: `import Badge, { Pill } from "@/components/badge";
+
+Default: <Badge>default badge</Badge> · named: <Pill>named pill</Pill>`,
+    options: { modules: { "@/components/badge": badge }, disableNativeImportFallback: true },
   });
 
   const notANamespace = await evaluate({
@@ -108,6 +116,15 @@ Native: <StaticBadge>native badge</StaticBadge>`,
           expected={["Repository: acme/cli: 1234 stars"]}
         >
           <Outcome result={serverComponent} />
+        </Check>
+        <Check
+          id="modules-hook-component"
+          title="A component that imports react and calls useId(), default and named"
+          tests="badge.tsx is a normal TSX module: it imports useId from react. Registered as a namespace, it is bundled with the app, so the hook runs on the renderer's React copy. Both the default and the named import resolve from the namespace. Compare /stress/native-hooks (Finding S13), where the same hook in a natively imported module fails."
+          setup={<code>{'import * as badge from "@/components/stress/badge" · modules: { "@/components/badge": badge } · import Badge, { Pill }'}</code>}
+          expected={["Default: default badge · named: named pill"]}
+        >
+          <Outcome result={hookComponent} />
         </Check>
         <Check
           id="modules-not-a-namespace"

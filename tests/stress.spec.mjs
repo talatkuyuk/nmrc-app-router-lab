@@ -3,7 +3,7 @@ import { test, expect, visit, javaScriptEnabled } from "./fixtures.mjs";
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
- * behavior of NMRC 3.1.0-beta.17; cards titled "Finding S…" document a break
+ * behavior of NMRC 3.1.0-beta.18; cards titled "Finding S…" document a break
  * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
  * finding can be closed.
  */
@@ -15,6 +15,7 @@ const CARDS = {
   "/stress/modules": [
     "modules-client-component",
     "modules-server-component",
+    "modules-hook-component",
     "modules-not-a-namespace",
     "modules-subpath-registry-only",
     "modules-subpath-fallback",
@@ -32,7 +33,22 @@ const CARDS = {
     "errors-on-error-control",
   ],
   "/stress/listing": ["listing-duplicate-ids", "listing-shared-scope"],
-  "/stress/native-hooks-runtime": ["native-runtime-react-plain", "native-runtime-react-mrf"],
+  "/stress/footnotes": ["footnotes-jsx-expressions"],
+  "/stress/native-hooks-runtime": [
+    "native-runtime-react-plain",
+    "native-runtime-react-mrf",
+    "native-share-react-named",
+    "native-share-react-default",
+    "native-share-react-scf",
+    "native-share-react-sicf",
+  ],
+  "/stress/native-load-order": [
+    "load-order-plain-first",
+    "load-order-plugin-second",
+    "load-order-plugin-first",
+    "load-order-plain-second",
+  ],
+  "/stress/third-party": ["third-party-registered", "third-party-share-react"],
 };
 
 const ids = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.id));
@@ -51,7 +67,7 @@ async function expectCard(page, id, testInfo) {
 
 test("index lists every stress route", async ({ page }) => {
   await visit(page, "/stress");
-  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(10);
+  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(13);
 });
 
 for (const [route, cards] of Object.entries(CARDS)) {
@@ -171,6 +187,16 @@ test.describe("/stress/modules", () => {
       await expect(counter).toHaveText("Clicked 3 times");
     }
   });
+
+  test("a registered component that imports react renders with useId() IDs", async ({ page }) => {
+    await visit(page, "/stress/modules");
+    const badges = page.locator('[data-badge="registry-id"]');
+    await expect(badges).toHaveText(["default badge", "named pill"]);
+    const [first, second] = await ids(badges);
+    expect(first).toMatch(/^_[A-Za-z]+_\w+_$/);
+    expect(second).toMatch(/^_[A-Za-z]+_\w+_$/);
+    expect(first).not.toBe(second);
+  });
 });
 
 /** Routes that fail while rendering: the server answers 500 and error.tsx renders on the client. */
@@ -211,4 +237,30 @@ test.describe("/stress/native-hooks-runtime", () => {
     // A useId() value, for example "_S_1_" in Server Components.
     for (const id of await ids(badges)) expect(id).toMatch(/^_[A-Za-z]+_\w+_$/);
   });
+
+  test("S13 fix: recma-mdx-share-react badges render with useId() IDs", async ({ page }) => {
+    await visit(page, "/stress/native-hooks-runtime");
+    const badges = page.locator('[data-badge="id"]');
+    // Named, default, SCF and the two SICF instances.
+    await expect(badges).toHaveText(["named badge", "default badge", "partial badge", "partial badge", "partial badge"]);
+    const values = await ids(badges);
+    for (const id of values) expect(id).toMatch(/^_[A-Za-z]+_\w+_$/);
+    expect(new Set(values.slice(3)).size, "the SICF instances have their own IDs").toBe(2);
+  });
+});
+
+base("parallel requests with and without recma-mdx-share-react keep their results", async ({ request }, testInfo) => {
+  base.skip(javaScriptEnabled(testInfo), "Server-side only; runs once.");
+  const routes = [
+    ["/stress/native-hooks-runtime", 200, ">named badge</strong>"],
+    ["/stress/native-hooks", 500, null],
+    ["/stress/modules", 200, ">native badge</strong>"],
+  ];
+  const requests = Array.from({ length: 8 }, () => routes).flat();
+  const responses = await Promise.all(requests.map(([route]) => request.get(route)));
+  for (const [index, response] of responses.entries()) {
+    const [route, status, text] = requests[index];
+    expect(response.status(), route).toBe(status);
+    if (text) expect(await response.text(), route).toContain(text);
+  }
 });
