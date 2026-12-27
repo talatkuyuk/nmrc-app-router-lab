@@ -23,3 +23,15 @@ export async function visit(page, route) {
 export function javaScriptEnabled(testInfo) {
   return testInfo.project.use.javaScriptEnabled !== false;
 }
+
+/** Asserts that every expected string of a probe card is in its actual output. */
+export async function expectCard(page, id, testInfo) {
+  const card = page.getByTestId(id);
+  const actual = card.locator("[data-actual]");
+  const expected = await card.locator("dd:not([data-actual]) > ul > li").allTextContents();
+  expect(expected.length, `${id} lists expectations`).toBeGreaterThan(0);
+  for (const value of expected) await expect(actual).toContainText(value);
+  if (javaScriptEnabled(testInfo)) {
+    await expect(card.getByTestId("status")).toHaveAttribute("data-state", "pass");
+  }
+}

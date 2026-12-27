@@ -1,5 +1,5 @@
 import { test as base } from "@playwright/test";
-import { test, expect, visit, javaScriptEnabled } from "./fixtures.mjs";
+import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.mjs";
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
@@ -49,25 +49,14 @@ const CARDS = {
     "load-order-plain-second",
   ],
   "/stress/third-party": ["third-party-registered", "third-party-share-react"],
+  "/stress/native-throws": ["native-throws-on-load"],
 };
 
 const ids = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.id));
 
-/** Asserts that every expected string of a card is in its actual output. */
-async function expectCard(page, id, testInfo) {
-  const card = page.getByTestId(id);
-  const actual = card.locator("[data-actual]");
-  const expected = await card.locator("dd:not([data-actual]) > ul > li").allTextContents();
-  expect(expected.length, `${id} lists expectations`).toBeGreaterThan(0);
-  for (const value of expected) await expect(actual).toContainText(value);
-  if (javaScriptEnabled(testInfo)) {
-    await expect(card.getByTestId("status")).toHaveAttribute("data-state", "pass");
-  }
-}
-
 test("index lists every stress route", async ({ page }) => {
   await visit(page, "/stress");
-  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(13);
+  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(14);
 });
 
 for (const [route, cards] of Object.entries(CARDS)) {

@@ -24,6 +24,7 @@ Severity is for a typical site:
 | S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. Fixed with `recma-mdx-import-react` (components written for it) and `recma-mdx-share-react` (ordinary components), see `/stress/native-hooks-runtime`. |
 | S14 | medium | `/stress/native-load-order` | With `recma-mdx-share-react`, the first import of a native module decides its React for the whole process, with or without the plugin. |
 | S15 | medium | `/stress/third-party` | `recma-mdx-share-react` replaces missing React exports with throwing functions, so `react-icons` fails while loading (`React.createContext && …`). |
+| S16 | high (dev) | `/stress/native-throws` | A native module that throws while it loads stops `next dev` (Turbopack and Webpack); production and plain Node.js return the error. |
 | S9 | high | `/stress/errors`, `/stress/errors/frontmatter` | Invalid YAML in the root frontmatter rejects `evaluate()` and bypasses `MDXRemote`'s `onError`; in a partial the error does not name the partial. |
 | S8 | medium | `/stress/errors` | `export const title` in a partial plus `scope.title` on the page: `Identifier 'title' has already been declared`, without the document or the cause. |
 | S10 | medium | `/stress/errors`, `/stress/errors/missing-component` | A missing component is not reported by `evaluate()`; it fails at render time, so `onError` cannot handle it. |
@@ -99,6 +100,27 @@ Severity is for a typical site:
 - **Impact.** A popular library that works in Server Components when bundled cannot be imported natively, with or without the plugin.
 - **Proposal (`recma-mdx-share-react`).** Leave the exports that the page React lacks `undefined`, as the React of Server Components does, at least for non-hook APIs such as `createContext`, and keep the throwing replacement only for hooks (`use…`). Feature checks would then behave as in a bundled Server Component. Not verified, since the plugin is not modified here.
 - **Recommendation.** Register third-party libraries through `modules`; the plugin is for components that cannot be registered.
+
+### S16 — A native module that throws while it loads stops `next dev` (high in development)
+
+- **Scenario.** `/stress/native-throws`: MDX imports a local module whose top-level code throws (`throw new Error("broken.mjs failed while loading")`), with plain `evaluate` and no plugin. The same happens on `/stress/third-party`, where `recma-mdx-share-react` makes `react-icons` throw while it loads (S15).
+- **Observed** (Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, NMRC 3.1.0-beta.18):
+  - `next dev` with Turbopack and with Webpack prints the error and exits with code 1. The request gets no response. The stack goes through NMRC's `evaluate` and the page, so NMRC receives the rejection.
+  - `next start` survives, and `evaluate` returns the error, which the card shows.
+  - Plain Node.js with NMRC's `evaluate` survives, and `evaluate` returns the error.
+  - The cause was not found. Next's development handlers for `uncaughtException` and `unhandledRejection` only log, and the process still exits.
+- **Impact.** One broken native module stops the development server for the whole site, while production shows the error.
+- **Proposal.** Report it to Next.js with this reproduction if NMRC cannot find the cause; until then, mention it in NMRC's docs for the native fallback.
+
+### Deployment and development checks for `recma-mdx-share-react`
+
+- **Standalone output** (`tests/stress-standalone.spec.mjs`, all four standalone variants). The plugin works in the isolated copy under the Node.js permission model: all cards of `/stress/native-hooks-runtime` and `/stress/native-load-order` match the standard build, and `/stress/native-throws` returns the error.
+  - Both bundlers trace `join(process.cwd(), "content/stress/native/")` without `outputFileTracingIncludes`, so the `.mjs` files and the partial are present with and without `NMRC_TRACE_NATIVE`. An include for them changed nothing and was not kept.
+  - `react-icons`, which only MDX imports natively, is missing: `Cannot find package 'react-icons' imported from …`. The page's own bundled import does not bring the package into the output.
+- **Webpack in development** (`next dev --webpack`). `/stress/native-hooks-runtime` and `/stress/native-load-order` give the same results as production, apart from S16.
+- **Hot reload** (Turbopack and Webpack development).
+  - An edit of the page reloads, and the plugin keeps working.
+  - An edit of a natively imported `.mjs` file is not picked up until the server restarts, because Node.js caches the module. This is expected, but worth a line in the docs.
 
 ### S9 — Invalid frontmatter escapes error handling (high)
 

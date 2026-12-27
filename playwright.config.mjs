@@ -5,12 +5,14 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 // "standard" serves the current build with `next start`. "standalone" serves
 // `.next/standalone` from an isolated copy (scripts/standalone-server.mjs);
-// only the native fallback suite targets that deployment.
+// only the native fallback and stress-standalone suites target that deployment.
 const deployment = process.env.NMRC_DEPLOYMENT === "standalone" ? "standalone" : "standard";
 
 export default defineConfig({
   testDir: "./tests",
-  ...(deployment === "standalone" && { testMatch: "native-fallback.spec.mjs" }),
+  ...(deployment === "standalone"
+    ? { testMatch: ["native-fallback.spec.mjs", "stress-standalone.spec.mjs"] }
+    : { testIgnore: "stress-standalone.spec.mjs" }),
   fullyParallel: false,
   workers: 1,
   retries: 0,
