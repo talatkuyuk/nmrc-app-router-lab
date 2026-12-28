@@ -162,7 +162,7 @@ Severity is for a typical site:
 - **Decision (beta.21).** Solved with a plugin and documented ("Show a document only sometimes" in `docs/source-composition.md`). No warning, because `evaluate` and `serialize` do not return VFile messages. The proposed workaround does not keep the TOC in step with the condition.
 - **Observed** (card `guide-conditional-resolved`, `remarkMdxResolveExpressions` first in `remarkPlugins` with `getContext: getSourceContext`, `showFaq` from `scope`):
   - `showFaq: true`: the root uses `Install, Install, Callout, Changelog, Faq`. The FAQ is the instance `faq` (`faq-frequently-asked-questions`, `faq-does-acme-cli-support-windows`), and both headings are in the TOC.
-  - `showFaq: false`: `Faq` is gone from the root and from the TOC. The `import` stays, so `Faq.mdx` is still compiled and ordinary rehype plugins see its headings (without an instance); it is not rendered.
+  - `showFaq: false`: `Faq` is gone from the root and from the TOC. The `import` stays, so `Faq.mdx` is still compiled and ordinary rehype plugins see its headings (without an instance); it is not rendered. NMRC has added this to the docs (not checked here: `docs/` is not in the npm package).
   - The card without the plugin (`guide-conditional`) is unchanged.
 
 ### S3 — A partial used inside a sentence nests paragraphs (medium)
@@ -190,7 +190,8 @@ Severity is for a typical site:
 - **Observed** (card `blog-markdown-detect`):
   - With `format: "detect"`, `Newsletter.md` compiles; the HTML comment is dropped.
   - In a `.md` source, an `import` line and `{name}` are plain text.
-  - **Differs from the NMRC note:** `<Badge />` in a `.md` source is not text. It is raw HTML, and it is dropped like the comment (the text around it stays). This is the standard Markdown behavior of `@mdx-js/mdx` without `rehype-raw`.
+  - `<Badge />` in a `.md` source is raw HTML, and it is dropped like the comment (the text around it stays). An HTML block on its own lines (`<div>Inside a block div.</div>`) is dropped together with its text. This is the standard Markdown behavior of `@mdx-js/mdx` without `rehype-raw`.
+  - An earlier NMRC note said components in a `.md` document are "normal text"; that was an error in the note, not in the docs. NMRC confirmed that the docs say components do not work in a `.md` document, and corrected the docs to say that a block of HTML is removed with its text (not checked here: `docs/` is not in the npm package).
   - Without `format`, the card `blog-markdown-partial` still shows the MDX error.
 
 ### S11 — Instance names repeat across documents on one page (medium)

@@ -173,6 +173,13 @@ test.describe("/stress/blog", () => {
     await expect(article.getByRole("link")).toHaveText(["Choosing a static host", "Caching for static sites"]);
   });
 
+  test("S4: with format 'detect', an HTML block in a .md partial is dropped with its text", async ({ page }) => {
+    const card = page.getByTestId("blog-markdown-detect").locator("[data-actual]");
+    await expect(card).toContainText("After the block.");
+    await expect(card).not.toContainText("Inside a block div.");
+    await expect(card.locator("div", { hasText: "Inside a block div." })).toHaveCount(0);
+  });
+
   test("Note N3: the imported Callout partial shadows components.Callout", async ({ page }) => {
     const article = page.getByTestId("stress-blog");
     await expect(article).toContainText("This callout comes from the partial Callout.mdx.");

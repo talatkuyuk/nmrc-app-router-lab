@@ -49,7 +49,7 @@ export default async function Page() {
     options: {
       sources: {
         ...markdown.sources,
-        [literal]: 'import x from "y"\n\nHello {name}, <Badge /> is text here.\n',
+        [literal]: 'import x from "y"\n\nHello {name}, <Badge /> is text here.\n\n<div>Inside a block div.</div>\n\nAfter the block.\n',
       },
       mdxOptions: { baseUrl: markdown.baseUrl, format: "detect" },
     },
@@ -113,9 +113,9 @@ export default async function Page() {
         <Check
           id="blog-markdown-detect"
           title="S4 fixed (beta.21) · With format: 'detect', a .md partial is Markdown"
-          tests="The same post with mdxOptions.format: 'detect'. Newsletter.md compiles and the HTML comment is dropped. In Literal.md, an import line and {name} are plain text; <Badge /> is raw HTML and is dropped like the comment."
-          setup={<code>{'mdxOptions: { format: "detect" } · Newsletter.md · Literal.md: import x from "y" · Hello {name}, <Badge />'}</code>}
-          expected={["Newsletter", "Get one email a month.", 'import x from "y"', "Hello {name},", "is text here."]}
+          tests="The same post with mdxOptions.format: 'detect'. Newsletter.md compiles and the HTML comment is dropped. In Literal.md, an import line and {name} are plain text; <Badge /> is raw HTML and is dropped like the comment. An HTML block (<div>…</div> on its own lines) is dropped with its text."
+          setup={<code>{'mdxOptions: { format: "detect" } · Newsletter.md · Literal.md: import x from "y" · Hello {name}, <Badge /> · <div>Inside a block div.</div>'}</code>}
+          expected={["Newsletter", "Get one email a month.", 'import x from "y"', "Hello {name},", "is text here.", "After the block."]}
         >
           <Outcome result={detected} />
         </Check>
