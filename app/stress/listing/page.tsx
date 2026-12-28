@@ -11,7 +11,8 @@ import { Check, CheckGroup } from "../../checks/_components/check";
 export const dynamic = "force-dynamic";
 
 // A common pattern: options defined once at module level and spread into
-// every call. The spread copies the options object, not its `scope`.
+// every call. The spread copies the options object, not its `scope`; since
+// beta.19 NMRC copies the scope itself (S12).
 const sharedOptions = {
   scope: { site: "Acme" },
   vfileDataIntoScope: "toc",
@@ -83,13 +84,15 @@ export default async function Page() {
         </Check>
         <Check
           id="listing-shared-scope"
-          title="Finding S12 · A shared scope object gives both results the last TOC"
-          tests="vfileDataIntoScope writes into the caller's scope object, and result.scope is that object. With module-level options, both results share one scope: the first post shows the TOC of the second, and the module keeps the last TOC between requests."
+          title="S12 fixed (beta.19) · A shared scope object is not changed"
+          tests="Module-level options with one scope object for both posts. Since beta.19 evaluate() copies the scope before vfileDataIntoScope writes into it: each result has its own scope and TOC, and the module-level object keeps only its own keys (beta.18: both results were the same object with the last TOC)."
           setup={<code>{'const sharedOptions = { scope: { site }, vfileDataIntoScope: "toc" } · { ...sharedOptions }'}</code>}
           expected={[
-            "Both results report the same TOC: yes",
-            "Same scope object: yes",
-            "Module-level scope keys: site, toc",
+            "First TOC: #shipping-a-static-site | #summary-summary",
+            "Second TOC: #caching-for-static-sites | #summary-summary",
+            "Both results report the same TOC: no",
+            "Same scope object: no",
+            "Module-level scope keys: site",
           ]}
         >
           <p data-testid="probe">First TOC: {hrefs(first.scope)}</p>

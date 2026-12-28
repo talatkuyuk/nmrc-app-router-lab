@@ -22,12 +22,16 @@ export const CASES = {
     },
   },
   exportVsScopeInPartial: {
-    source: `import Note from "./partials/Note.mdx";\n\n# {title}\n\n<Note />`,
+    source: `import Note from "./partials/Note.mdx";\n\n# Article: {title}\n\n<Note />`,
     options: {
       scope: { title: "Page title" },
-      sources: { [`${BASE}partials/Note.mdx`]: 'export const title = "Note";\n\n## {title}' },
+      sources: { [`${BASE}partials/Note.mdx`]: 'export const title = "Note";\n\n## Partial: {title}' },
       mdxOptions: { baseUrl: `${BASE}article.mdx` },
     },
+  },
+  exportVsScopeInRoot: {
+    source: 'export const title = "Article";\n\n# {title}',
+    options: { scope: { title: "Page title" } },
   },
   yamlInPartial: {
     source: `import Note from "./partials/Note.mdx";\n\n<Note />`,

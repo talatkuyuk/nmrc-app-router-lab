@@ -2,7 +2,7 @@
 
 Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
 
-Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there). The NMRC session reports S8, S9 and S12 fixed for the beta after 3.1.0-beta.18 (not published yet); their cards keep the beta.18 behavior until then. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds with Turbopack and Webpack. NMRC was not modified.
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there) and on 3.1.0-beta.19 (S8, S9 and S12 fixed, see there; nothing else changed). recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds with Turbopack and Webpack. NMRC was not modified.
 
 Legend:
 
@@ -20,13 +20,13 @@ Severity is for a typical site:
 
 | ID | Severity | Where | One line |
 | --- | --- | --- | --- |
-| S12 | high, fixed in the next beta | `/stress/listing` | A module-level `scope` object is mutated by `vfileDataIntoScope`; concurrent documents get the same `result.scope`, so the first post shows the second post's TOC. |
+| S12 | fixed (beta.19) | `/stress/listing` | Up to beta.18, a module-level `scope` object was mutated by `vfileDataIntoScope`; concurrent documents got the same `result.scope`. beta.19 copies the scope. |
 | S13 | high | `/stress/native-hooks` | A natively imported component that calls a hook crashes: `Cannot read properties of null (reading 'useId')`; Node.js loads a second React. Fixed with `recma-mdx-import-react` (components written for it) and `recma-mdx-share-react` (ordinary components), see `/stress/native-hooks-runtime`. |
 | S14 | medium, documented | `/stress/native-load-order` | With `recma-mdx-share-react`, the first import of a native module decides its React for the whole process, with or without the plugin. Will not change; the docs say to use the plugin in every document that imports the module. |
 | S15 | fixed (1.0.1) | `/stress/third-party` | `recma-mdx-share-react` 1.0.0 replaced missing React exports with throwing functions, so `react-icons` failed while loading (`React.createContext && …`). 1.0.1 leaves `createContext` undefined and the icon renders. |
 | S16 | high (dev), Node.js bug | `/stress/native-throws` | A native module that throws while it loads stops `next dev` (Turbopack and Webpack); production returns the error. Cause: nodejs/node#67964. |
-| S9 | high, fixed in the next beta | `/stress/errors`, `/stress/errors/frontmatter` | Invalid YAML in the root frontmatter rejects `evaluate()` and bypasses `MDXRemote`'s `onError`; in a partial the error does not name the partial. |
-| S8 | medium, fixed in the next beta | `/stress/errors` | `export const title` in a partial plus `scope.title` on the page: `Identifier 'title' has already been declared`, without the document or the cause. |
+| S9 | fixed (beta.19) | `/stress/errors`, `/stress/errors/frontmatter` | Up to beta.18, invalid YAML in the root frontmatter rejected `evaluate()` and bypassed `onError`; in a partial the error did not name the partial. beta.19 returns it as `error`, with the document and the file line. |
+| S8 | fixed (beta.19) | `/stress/errors` | Up to beta.18, `export const title` in a partial plus `scope.title` on the page was `Identifier 'title' has already been declared`. beta.19: the partial's own value wins; in the article the clash stays an error that names `scope`. |
 | S2 | medium | `/stress/guide` | `{showFaq && <Faq />}` renders the partial but leaves it out of the composed TOC and without an instance, with no warning. |
 | S3 | medium | `/stress/inline-partial` | `Before you upgrade, <Warning />` renders `<p>` inside `<p>`; the browser splits it and React reports a hydration error (#418). |
 | S4 | medium | `/stress/blog` | A `.md` partial is compiled as MDX: an HTML comment fails the whole post. |
@@ -38,7 +38,7 @@ Severity is for a typical site:
 
 ## Findings
 
-### S12 — A shared `scope` object is mutated (high)
+### S12 — A shared `scope` object is mutated (high, fixed in beta.19)
 
 - **Scenario.** A common pattern: `const sharedOptions = { scope: { site }, vfileDataIntoScope: "toc", … }` at module level, spread into two `evaluate()` calls run with `Promise.all`.
 - **Observed.** The spread copies the options object, not its `scope`. `vfileDataIntoScope` writes into that object, and `result.scope` *is* that object. Consequences:
@@ -47,7 +47,7 @@ Severity is for a typical site:
   - Each document's MDX receives whatever was written last.
 - **Impact.** A listing page shows wrong tables of contents. Under concurrent requests, data from one request can leak into another.
 - **Proposal (NMRC).** Copy the scope before injecting VFile data (`const scope = { ...options.scope }`) and return the copy as `result.scope`. Document that `scope` values are passed by reference, but the object itself is not mutated.
-- **Workaround.** Create `scope` inside the call (`scope: { ...sharedOptions.scope }`).
+- **Fixed in beta.19.** `evaluate()` and `serialize()` copy the scope (property descriptors, so getters are kept) and return the copy as `result.scope`. Observed on `/stress/listing`: each post has its own TOC (`#shipping-a-static-site | #summary-summary` and `#caching-for-static-sites | #summary-summary`), the results are different objects, and `Object.keys(sharedOptions.scope)` stays `site`. The workaround (`scope: { ...sharedOptions.scope }` in every call) is no longer needed.
 
 ### S13 — Native component modules that use hooks crash (high)
 
@@ -123,25 +123,32 @@ Severity is for a typical site:
   - An edit of the page reloads, and the plugin keeps working.
   - An edit of a natively imported `.mjs` file is not picked up until the server restarts, because Node.js caches the module. This is expected, but worth a line in the docs.
 
-### S9 — Invalid frontmatter escapes error handling (high)
+### S9 — Invalid frontmatter escapes error handling (high, fixed in beta.19)
 
 - **Scenario.** `title: Release: 2.0` (an unquoted colon) with `parseFrontmatter: true`.
-- **Observed.**
+- **Observed (up to beta.18).**
   - **In the root document**, `evaluate()` *rejects* with `YAMLParseError` instead of returning `error`. `MDXRemote` with `onError` throws past `onError`, so the route answers 500.
   - **In a partial**, `evaluate()` returns the error, but the message does not say which document has it.
 - **Impact.** A typo in content takes the page down although the site handles errors with `onError`.
 - **Proposal (NMRC).**
   - Run frontmatter parsing inside the error handling of `evaluate`, so it returns `error` and `MDXRemote` uses `onError`.
   - Prefix the message with the document name, as compile errors already do (`error compiling MDX in /…/Note.mdx`).
+- **Fixed in beta.19.** Frontmatter errors are a `FrontmatterError` (the YAML error is its `cause`), and `evaluate()` and `serialize()` return it as `error`, with `frontmatter: {}`. Observed:
+  - **Root:** `[next-mdx-remote-client] error parsing the frontmatter:` followed by the YAML message, a code frame and `Line numbers do not count the opening "---": this is line 2 of the file.`
+  - **Partial:** the same, with `in /stress/errors/partials/Note.mdx` after `frontmatter`.
+  - `/stress/errors/frontmatter` (`MDXRemote` with `onError`) answers 200 and renders `onError` instead of `error.tsx`.
+  - `error.name` is `Error`, not `FrontmatterError`; code that needs to tell the case apart can check the message or `error.cause`.
 
-### S8 — Export and scope name clash in a partial (medium)
+### S8 — Export and scope name clash in a partial (medium, fixed in beta.19)
 
 - **Scenario.** The page passes `scope: { title }`. A partial declares `export const title = "Note"`. Partials inherit the root scope.
-- **Observed.** `SyntaxError: Identifier 'title' has already been declared`. The message names neither the document nor the cause (a scope key).
+- **Observed (up to beta.18).** `SyntaxError: Identifier 'title' has already been declared`. The message names neither the document nor the cause (a scope key).
 - **Impact.** A partial author cannot know which page option breaks their file, and the same partial works on another page.
 - **Proposal (NMRC).** Before constructing a document, compare the scope keys with its declared names (NMRC already collects the declarations) and either:
   - leave out the scope keys that the document declares, so its own declaration wins; or
   - throw `[source composition in mdx] "title" is declared in /…/Note.mdx and also passed in scope.`
+- **Fixed in beta.19** (the first option, as in `serialize`). The code of an imported document runs in a nested function, so its own declarations shadow the scope. Observed: the article renders `Article: Page title` and the partial `Partial: Note`.
+  - **In the article itself** the clash stays an error, now with the reason: `Identifier 'title' has already been declared` followed by `"title" is also in "scope". Rename one of them.` (new card `errors-export-vs-scope-in-root`). The message still does not name the document; for the article this is clear from the context.
 
 ### S2 — Partials inside expressions silently leave the composed analysis (medium)
 
@@ -248,4 +255,4 @@ Severity is for a typical site:
   - the rule that `disableImports` and `disableExports` apply to the root document only;
   - the rules for SICF instance name collisions;
   - the Edge runtime status;
-  - which errors come back as `error` and which are thrown or happen at render time (see S9).
+  - which errors come back as `error` and which are thrown or happen at render time. Since beta.19 the README documents invalid frontmatter (S9).

@@ -8,7 +8,7 @@ function ErrorPanel({ error }: { error: Error }) {
   return <code data-testid="on-error">onError: {error.message}</code>;
 }
 
-/** MDXRemote with onError; the invalid root frontmatter rejects before onError. */
+/** MDXRemote with onError; since beta.19 the invalid root frontmatter reaches onError (beta.18: 500). */
 export default function Page() {
   return (
     <>

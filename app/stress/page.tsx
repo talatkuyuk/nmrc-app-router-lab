@@ -12,7 +12,7 @@ const ROUTES = [
   ["/stress/native-throws", "Native module that throws while loading", "evaluate returns the error in production; stops next dev (S16)"],
   ["/stress/errors", "Developer mistakes", "Where errors surface and what the messages say"],
   ["/stress/errors/missing-component", "Missing component", "Render-time error with MDXRemote and onError"],
-  ["/stress/errors/frontmatter", "Invalid root frontmatter", "MDXRemote with onError and invalid YAML"],
+  ["/stress/errors/frontmatter", "Invalid root frontmatter", "MDXRemote with onError and invalid YAML (onError renders since beta.19)"],
   ["/stress/footnotes", "Footnotes with JSX and expressions", "remark-gfm: a component, a scope value, exports and a function call in footnote definitions"],
   ["/stress/listing", "Two documents on one page", "SICF: repeated instance IDs, shared module-level options"],
 ] as const;
@@ -20,7 +20,7 @@ const ROUTES = [
 export default function Page() {
   return (
     <>
-      <p className="kicker">Stress test · NMRC 3.1.0-beta.18 · App Router</p>
+      <p className="kicker">Stress test · NMRC 3.1.0-beta.19 · App Router</p>
       <h1>Stress routes</h1>
       <section className="panel explain">
         Realistic content and common mistakes, to find where NMRC breaks or

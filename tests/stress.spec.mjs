@@ -3,7 +3,7 @@ import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.m
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
- * behavior of NMRC 3.1.0-beta.18; cards titled "Finding S…" document a break
+ * behavior of NMRC 3.1.0-beta.19; cards titled "Finding S…" document a break
  * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
  * finding can be closed.
  */
@@ -27,6 +27,7 @@ const CARDS = {
     "errors-syntax-in-partial",
     "errors-misspelled-partial",
     "errors-export-vs-scope",
+    "errors-export-vs-scope-in-root",
     "errors-yaml-in-partial",
     "errors-yaml-in-root",
     "errors-missing-component",
@@ -191,8 +192,7 @@ test.describe("/stress/modules", () => {
 /** Routes that fail while rendering: the server answers 500 and error.tsx renders on the client. */
 const RENDER_FAILURES = {
   "/stress/native-hooks": "Finding S13: a native component that calls a hook",
-  "/stress/errors/missing-component": "Finding S10: a missing component with onError",
-  "/stress/errors/frontmatter": "Finding S9: invalid root frontmatter with onError",
+  "/stress/errors/missing-component": "A missing component with onError (MDX error at render time)",
 };
 
 for (const [route, title] of Object.entries(RENDER_FAILURES)) {
@@ -210,6 +210,15 @@ for (const [route, title] of Object.entries(RENDER_FAILURES)) {
     }
   });
 }
+
+test("S9 fixed: invalid root frontmatter with MDXRemote renders onError", async ({ page }) => {
+  await visit(page, "/stress/errors/frontmatter");
+  await expect(page.getByTestId("error-boundary")).toHaveCount(0);
+  await expect(page.getByTestId("on-error")).toContainText(
+    "onError: [next-mdx-remote-client] error parsing the frontmatter:",
+  );
+  await expect(page.getByTestId("on-error")).toContainText("this is line 2 of the file.");
+});
 
 test.describe("/stress/listing", () => {
   test("Finding S11: the Summary heading ID repeats across the two documents", async ({ page }) => {

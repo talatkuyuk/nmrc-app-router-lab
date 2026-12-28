@@ -17,16 +17,31 @@ async function attempt(name: keyof typeof CASES) {
   }
 }
 
+/** Renders a case that evaluates without an error. */
+async function content(name: keyof typeof CASES) {
+  const result = await evaluate({ ...CASES[name], components });
+  return result.error ? null : result.content;
+}
+
 function ErrorPanel({ error }: { error: Error }) {
   return <code data-testid="on-error">onError: {error.message.split("\n")[0]}</code>;
 }
 
 export default async function Page() {
-  const [syntax, misspelled, exportVsScope, yamlPartial, yamlRoot, missing] = await Promise.all(
+  const [syntax, misspelled, exportVsScope, exportVsScopeRoot, yamlPartial, yamlRoot, missing] = await Promise.all(
     (
-      ["syntaxInPartial", "misspelledPartial", "exportVsScopeInPartial", "yamlInPartial", "yamlInRoot", "missingComponent"] as const
+      [
+        "syntaxInPartial",
+        "misspelledPartial",
+        "exportVsScopeInPartial",
+        "exportVsScopeInRoot",
+        "yamlInPartial",
+        "yamlInRoot",
+        "missingComponent",
+      ] as const
     ).map(attempt),
   );
+  const exportVsScopeContent = await content("exportVsScopeInPartial");
 
   return (
     <>
@@ -37,7 +52,8 @@ export default async function Page() {
         only at render time) and whether the message names the document and
         the line. The render-time cases have their own routes with an{" "}
         <code>error.tsx</code>: <a href="/stress/errors/missing-component">missing component</a>{" "}
-        and <a href="/stress/errors/frontmatter">invalid frontmatter with onError</a>.
+        and <a href="/stress/errors/frontmatter">invalid frontmatter with onError</a>{" "}
+        (since beta.19 it renders onError instead of failing).
       </section>
 
       <CheckGroup
@@ -71,35 +87,55 @@ export default async function Page() {
         </Check>
         <Check
           id="errors-export-vs-scope"
-          title="Finding S8 · A partial's export clashes with a page scope value"
-          tests="The page passes scope.title; Note.mdx declares export const title. Partials inherit the root scope, so the partial cannot be constructed. The SyntaxError names neither the document nor the option."
+          title="S8 fixed (beta.19) · A partial's export shadows a page scope value"
+          tests="The page passes scope.title; Note.mdx declares export const title. Since beta.19 the partial uses its own value and the article keeps the one in scope (beta.18: SyntaxError: Identifier 'title' has already been declared)."
           setup={<code>{'scope: { title } · Note.mdx: export const title = "Note"'}</code>}
-          expected={["Returned error (SyntaxError): Identifier 'title' has already been declared"]}
+          expected={["Returned no error", "Article: Page title", "Partial: Note"]}
         >
           <pre data-testid="probe">{exportVsScope}</pre>
+          {exportVsScopeContent}
+        </Check>
+        <Check
+          id="errors-export-vs-scope-in-root"
+          title="S8 · The article's own export and a scope value clash, with the reason"
+          tests="The article itself declares export const title and the page passes scope.title. This stays an error; since beta.19 the message says that the name is also in scope."
+          setup={<code>{'scope: { title } · article: export const title = "Article"'}</code>}
+          expected={[
+            "Returned error (SyntaxError): Identifier 'title' has already been declared",
+            '"title" is also in "scope". Rename one of them.',
+          ]}
+        >
+          <pre data-testid="probe">{exportVsScopeRoot}</pre>
         </Check>
         <Check
           id="errors-yaml-in-partial"
-          title="Finding S9 · Invalid frontmatter in a partial does not name the partial"
-          tests="Note.mdx has title: Release: 2.0 (an unquoted colon). evaluate() returns the YAML error, but the message does not say which document."
+          title="S9 fixed (beta.19) · Invalid frontmatter in a partial names the partial"
+          tests="Note.mdx has title: Release: 2.0 (an unquoted colon). evaluate() returns the error; since beta.19 the message names the partial and gives the line in the file (beta.18: the bare YAMLParseError)."
           setup={<code>{"Note.mdx: ---\\ntitle: Release: 2.0\\n---"}</code>}
-          expected={["Returned error (YAMLParseError): Nested mappings are not allowed in compact mappings at line 1, column 8:"]}
+          expected={[
+            "Returned error (Error): [next-mdx-remote-client] error parsing the frontmatter in /stress/errors/partials/Note.mdx:",
+            "Nested mappings are not allowed in compact mappings at line 1, column 8:",
+            "this is line 2 of the file.",
+          ]}
         >
           <pre data-testid="probe">{yamlPartial}</pre>
         </Check>
         <Check
           id="errors-yaml-in-root"
-          title="Finding S9 · Invalid frontmatter in the root rejects evaluate()"
-          tests="The same frontmatter in the root document: evaluate() rejects instead of returning error, so code that checks result.error (and MDXRemote's onError) does not see it."
+          title="S9 fixed (beta.19) · Invalid frontmatter in the root is returned as error"
+          tests="The same frontmatter in the root document. Since beta.19 evaluate() returns it as error, so code that checks result.error and MDXRemote's onError see it (beta.18: evaluate() rejected)."
           setup={<code>{"root: ---\\ntitle: Release: 2.0\\n--- · parseFrontmatter: true"}</code>}
-          expected={["Rejected (YAMLParseError): Nested mappings are not allowed in compact mappings at line 1, column 8:"]}
+          expected={[
+            "Returned error (Error): [next-mdx-remote-client] error parsing the frontmatter:",
+            "this is line 2 of the file.",
+          ]}
         >
           <pre data-testid="probe">{yamlRoot}</pre>
         </Check>
         <Check
           id="errors-missing-component"
-          title="Finding S10 · A missing component is not reported by evaluate()"
-          tests="<PricingTable /> is neither imported nor in components. evaluate() succeeds; the error happens when React renders the content, so onError cannot catch it (see /stress/errors/missing-component)."
+          title="A missing component is reported by MDX at render time"
+          tests="<PricingTable /> is neither imported nor in components. evaluate() succeeds; the error happens when React renders the content, as @mdx-js/mdx does by design, so onError does not see it (see /stress/errors/missing-component)."
           setup={<code>{'<PricingTable plan="pro" /> · components without PricingTable'}</code>}
           expected={["Returned no error"]}
         >
