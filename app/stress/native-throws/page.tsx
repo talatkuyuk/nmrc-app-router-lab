@@ -18,8 +18,11 @@ export default async function Page() {
       <p className="kicker">Stress · native module that throws while it loads</p>
       <section className="panel explain" data-testid="explain">
         <strong>Opening this page in <code>next dev</code> stops the development server</strong>{" "}
-        (Turbopack and Webpack, finding S16). The production server and plain Node.js
-        survive: <code>evaluate</code> returns the error.
+        (Turbopack and Webpack, finding S16). The production server survives:{" "}
+        <code>evaluate</code> returns the error. The cause is a bug of Node.js 22 and
+        later: React installs an <code>async_hooks</code> hook in development, and a
+        module that throws while it loads makes that hook throw, which ends the process (
+        <a href="https://github.com/nodejs/node/issues/67964">nodejs/node#67964</a>).
       </section>
 
       <CheckGroup

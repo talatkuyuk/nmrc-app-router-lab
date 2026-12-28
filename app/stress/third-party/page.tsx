@@ -45,10 +45,10 @@ export default async function Page() {
         </Check>
         <Check
           id="third-party-share-react"
-          title="Finding S15 · react-icons natively, with recma-mdx-share-react"
-          tests="The plugin replaces each export that the page React lacks with a function that throws, so the feature check React.createContext && … calls it while the module loads. evaluate returns the error."
+          title="S15 fixed · react-icons natively, with recma-mdx-share-react 1.0.1"
+          tests="Since 1.0.1 the plugin leaves createContext undefined, as the React of Server Components does, so the feature check React.createContext && … skips the context and the icon renders with the React of the page. In 1.0.0 the plugin replaced it with a function that throws, and evaluate returned that error."
           setup={<code>{"no registry · recmaPlugins: [recmaMdxShareReact]"}</code>}
-          expected={["[recma-mdx-share-react] React.createContext is not available here."]}
+          expected={["Icon: GitHub"]}
         >
           <Outcome result={withPlugin} />
         </Check>

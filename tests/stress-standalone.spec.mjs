@@ -4,8 +4,9 @@ import { test, expect, visit, expectCard } from "./fixtures.mjs";
  * The stress routes with native imports, against the isolated standalone copy
  * (scripts/standalone-server.mjs, Node.js permission model). Both bundlers
  * trace `join(process.cwd(), "content/stress/native/")`, so the local modules
- * are present with and without NMRC_TRACE_NATIVE; react-icons, which only MDX
- * imports natively (the page imports it through the bundler), is not.
+ * are present with and without NMRC_TRACE_NATIVE. react-icons, which only MDX
+ * imports natively (the page imports it through the bundler), is present only
+ * with NMRC_TRACE_NATIVE=1, which adds it to outputFileTracingIncludes.
  */
 
 const CARDS = {
@@ -33,10 +34,13 @@ for (const [route, cards] of Object.entries(CARDS)) {
   });
 }
 
-test("standalone: react-icons, imported only natively, is missing from the output", async ({ page }) => {
+test("standalone: react-icons, imported only natively, needs outputFileTracingIncludes", async ({ page }) => {
+  // /native-fallback reports how the build was made.
+  await visit(page, "/native-fallback");
+  const traced = (await page.getByTestId("trace-native").textContent()) === "on";
   await visit(page, "/stress/third-party");
   await expect(page.getByTestId("third-party-registered").locator("[data-actual]")).toContainText("Registered: GitHub");
   await expect(page.getByTestId("third-party-share-react").locator("[data-actual]")).toContainText(
-    /Cannot find package 'react-icons' imported from /,
+    traced ? "Icon: GitHub" : /Cannot find package 'react-icons' imported from /,
   );
 });

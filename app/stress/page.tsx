@@ -8,7 +8,7 @@ const ROUTES = [
   ["/stress/native-hooks", "Native module with a hook", "MRF: a natively imported component that calls useId()"],
   ["/stress/native-hooks-runtime", "Native module with a hook, fixed", "recma-mdx-import-react and recma-mdx-share-react: the component calls useId() on the React of the page"],
   ["/stress/native-load-order", "Load order of native modules", "recma-mdx-share-react: the first import of a module decides its React"],
-  ["/stress/third-party", "Third-party component library", "react-icons imported natively with recma-mdx-share-react, and through modules (stops next dev, S16)"],
+  ["/stress/third-party", "Third-party component library", "react-icons imported natively with recma-mdx-share-react, and through modules"],
   ["/stress/native-throws", "Native module that throws while loading", "evaluate returns the error in production; stops next dev (S16)"],
   ["/stress/errors", "Developer mistakes", "Where errors surface and what the messages say"],
   ["/stress/errors/missing-component", "Missing component", "Render-time error with MDXRemote and onError"],

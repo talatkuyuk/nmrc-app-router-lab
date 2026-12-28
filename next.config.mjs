@@ -41,6 +41,8 @@ const nextConfig = {
         "./native-modules/**/*",
         "./node_modules/date-fns/**/*",
       ],
+      // Only MDX imports react-icons natively; the page's bundled import does not trace it.
+      "/stress/third-party": ["./node_modules/react-icons/**/*"],
     },
   }),
 
