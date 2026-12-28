@@ -2,7 +2,7 @@ import { evaluate } from "next-mdx-remote-client/rsc";
 import rehypeSlug from "rehype-slug";
 import { components } from "@/components/mdx";
 import { remarkReadingTime } from "@/lib/remark-reading-time";
-import { readStressContent } from "@/lib/stress-content";
+import { readStressContent, STRESS_BASE } from "@/lib/stress-content";
 import { rehypeRecordHeadings } from "@/lib/stress-plugins";
 import { Check, CheckGroup, Outcome } from "../../checks/_components/check";
 
@@ -41,6 +41,20 @@ export default async function Page() {
     options: { sources: markdown.sources, mdxOptions: { baseUrl: markdown.baseUrl } },
   });
 
+  // S4 (beta.21): with format "detect", a .md key of sources is compiled as Markdown.
+  const literal = `${STRESS_BASE}markdown/partials/Literal.md`;
+  const detected = await evaluate({
+    source: `${markdown.source}\nimport Literal from "./partials/Literal.md";\n\n<Literal />\n`,
+    components,
+    options: {
+      sources: {
+        ...markdown.sources,
+        [literal]: 'import x from "y"\n\nHello {name}, <Badge /> is text here.\n',
+      },
+      mdxOptions: { baseUrl: markdown.baseUrl, format: "detect" },
+    },
+  });
+
   const bio = headings.filter((entry) => entry.endsWith(":about-the-author"));
 
   return (
@@ -74,7 +88,7 @@ export default async function Page() {
         </Check>
         <Check
           id="blog-vfile-data"
-          title="Finding S5 · A partial sees the root's plugin data, not its own"
+          title="S5 (by design, documented) · A partial sees the root's plugin data, not its own"
           tests="remarkReadingTime runs in every document and stores file.data.readingTime. vfileDataIntoScope copies only the root's value into scope, and partials inherit the root scope, so the bio shows the post's reading time instead of its own."
           setup={<code>{'vfileDataIntoScope: ["readingTime", "words"] · {readingTime} in AuthorBio.mdx'}</code>}
           expected={["Post scope: 7 min (19 words)"]}
@@ -86,8 +100,8 @@ export default async function Page() {
         </Check>
         <Check
           id="blog-markdown-partial"
-          title="Finding S4 · A .md partial is compiled as MDX"
-          tests="Newsletter.md is plain Markdown with an HTML comment. Sources are always compiled as MDX, so the comment is a syntax error and the whole post fails. The message names the file and the line."
+          title="S4 · Without format, a .md partial is compiled as MDX (by design)"
+          tests="Newsletter.md is plain Markdown with an HTML comment. Without mdxOptions.format (or with 'mdx') sources are compiled as MDX, so the comment is a syntax error and the whole post fails. The message names the file and the line. NMRC keeps this default so that existing .md documents do not change; see the next card."
           setup={<code>{'import Newsletter from "./partials/Newsletter.md" · <!-- TODO … -->'}</code>}
           expected={[
             "[next-mdx-remote-client] error compiling MDX in /stress/markdown/partials/Newsletter.md:",
@@ -95,6 +109,15 @@ export default async function Page() {
           ]}
         >
           <Outcome result={withMarkdown} />
+        </Check>
+        <Check
+          id="blog-markdown-detect"
+          title="S4 fixed (beta.21) · With format: 'detect', a .md partial is Markdown"
+          tests="The same post with mdxOptions.format: 'detect'. Newsletter.md compiles and the HTML comment is dropped. In Literal.md, an import line and {name} are plain text; <Badge /> is raw HTML and is dropped like the comment."
+          setup={<code>{'mdxOptions: { format: "detect" } · Newsletter.md · Literal.md: import x from "y" · Hello {name}, <Badge />'}</code>}
+          expected={["Newsletter", "Get one email a month.", 'import x from "y"', "Hello {name},", "is text here."]}
+        >
+          <Outcome result={detected} />
         </Check>
       </CheckGroup>
     </>

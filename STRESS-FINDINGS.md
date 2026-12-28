@@ -2,7 +2,7 @@
 
 Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
 
-Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there) and on 3.1.0-beta.19 (S8, S9 and S12 fixed, see there; nothing else changed). recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds with Turbopack and Webpack. NMRC was not modified.
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
 
 Legend:
 
@@ -27,14 +27,14 @@ Severity is for a typical site:
 | S16 | high (dev), Node.js bug | `/stress/native-throws` | A native module that throws while it loads stops `next dev` (Turbopack and Webpack); production returns the error. Cause: nodejs/node#67964. |
 | S9 | fixed (beta.19) | `/stress/errors`, `/stress/errors/frontmatter` | Up to beta.18, invalid YAML in the root frontmatter rejected `evaluate()` and bypassed `onError`; in a partial the error did not name the partial. beta.19 returns it as `error`, with the document and the file line. |
 | S8 | fixed (beta.19) | `/stress/errors` | Up to beta.18, `export const title` in a partial plus `scope.title` on the page was `Identifier 'title' has already been declared`. beta.19: the partial's own value wins; in the article the clash stays an error that names `scope`. |
-| S2 | medium | `/stress/guide` | `{showFaq && <Faq />}` renders the partial but leaves it out of the composed TOC and without an instance, with no warning. |
-| S3 | medium | `/stress/inline-partial` | `Before you upgrade, <Warning />` renders `<p>` inside `<p>`; the browser splits it and React reports a hydration error (#418). |
-| S4 | medium | `/stress/blog` | A `.md` partial is compiled as MDX: an HTML comment fails the whole post. |
-| S11 | medium | `/stress/listing` | Instance names restart in every `evaluate()`: two documents on one page repeat prefixed IDs (`summary-summary` twice). |
-| S5 | low | `/stress/blog` | A partial sees the root's plugin data (`readingTime`) instead of its own. |
-| S6 | low | `/stress/modules` | With `modules` and the default fallback, an unregistered subpath (`date-fns/locale`) loads natively without any signal. |
-| S7 | low | `/stress/modules` | A misspelled binding from a native module is `undefined` instead of an error. |
-| S1 | low (ecosystem) | `/stress/guide` | Headings with an expression lose it in the slug and the TOC: `install-install-`, `whats-new-in-`, `id=""` on the h1. |
+| S2 | solved (plugin), documented | `/stress/guide` | `{showFaq && <Faq />}` is left out of the composed TOC and has no instance. `remarkMdxResolveExpressions` (unified-mdx-expression-values 1.3.0) resolves the condition at compile time. |
+| S3 | solved (existing API), documented | `/stress/inline-partial` | `Before you upgrade, <Warning />` renders `<p>` inside `<p>`. `<Warning components={{ p: "span" }} />` gives valid HTML. |
+| S4 | changed (beta.21) | `/stress/blog` | A `.md` partial is MDX by default; with `mdxOptions.format: "detect"` it is Markdown and an HTML comment works. |
+| S11 | solved (existing API), documented | `/stress/listing` | Instance names restart in every `evaluate()` (`summary-summary` twice); the article's name in the slug prefix makes all IDs unique. |
+| S5 | by design, documented | `/stress/blog` | A partial sees the article's plugin data (`readingTime`), not its own. |
+| S6 | documented | `/stress/modules` | An unregistered subpath loads natively without a signal; `debug: { nativeImports: true }` shows it. |
+| S7 | fixed (beta.21) | `/stress/modules` | A misspelled or missing binding from a native module is an error (`has no export named "gret"`, `has no default export`). |
+| S1 | documented | `/stress/guide` | Headings with an expression lose it in the slug and the TOC; `withExpressionValues` is the documented fix (not applied here). |
 
 ## Findings
 
@@ -159,6 +159,11 @@ Severity is for a typical site:
   - Nothing warns.
 - **Impact.** The TOC is silently incomplete, and IDs can collide with root headings.
 - **Proposal (NMRC).** When CAST plugins are configured, add a VFile message (warning) for each use of a `sources` component that cannot be composed: inside an expression, inline, or with children. Document the conditional pattern, with the workaround of passing the condition as a prop and rendering conditionally inside the partial.
+- **Decision (beta.21).** Solved with a plugin and documented ("Show a document only sometimes" in `docs/source-composition.md`). No warning, because `evaluate` and `serialize` do not return VFile messages. The proposed workaround does not keep the TOC in step with the condition.
+- **Observed** (card `guide-conditional-resolved`, `remarkMdxResolveExpressions` first in `remarkPlugins` with `getContext: getSourceContext`, `showFaq` from `scope`):
+  - `showFaq: true`: the root uses `Install, Install, Callout, Changelog, Faq`. The FAQ is the instance `faq` (`faq-frequently-asked-questions`, `faq-does-acme-cli-support-windows`), and both headings are in the TOC.
+  - `showFaq: false`: `Faq` is gone from the root and from the TOC. The `import` stays, so `Faq.mdx` is still compiled and ordinary rehype plugins see its headings (without an instance); it is not rendered.
+  - The card without the plugin (`guide-conditional`) is unchanged.
 
 ### S3 — A partial used inside a sentence nests paragraphs (medium)
 
@@ -172,6 +177,8 @@ Severity is for a typical site:
   - When a `sources` component is used in text (phrasing) position and its document is a single paragraph, render the paragraph's children without the `<p>`.
   - Otherwise, warn at compile time.
 - **Workaround.** Write inline partials with JSX (`<strong>…</strong>`) instead of a Markdown paragraph.
+- **Decision (beta.21).** No code change; solved with the existing API and documented ("Use a document inside a sentence" in `docs/source-composition.md`). Not automatic, because the inline use and the use that stands alone share one compiled document.
+- **Observed** (card `inline-span-components`): `Before you upgrade, <Warning components={{ p: "span" }} />` renders `<p>Before you upgrade, <span><strong>back up your configuration.</strong></span></p>` with `compile-once` and with `compile-per-occurrence`. One paragraph, valid HTML, `Warning.mdx` unchanged. The card without the prop still has the hydration error.
 
 ### S4 — `.md` partials are compiled as MDX (medium)
 
@@ -179,6 +186,12 @@ Severity is for a typical site:
 - **Observed.** `error compiling MDX in /stress/markdown/partials/Newsletter.md: Unexpected character '!' …`. The whole post fails. The message is clear (file, line, code frame).
 - **Impact.** Existing Markdown files cannot be reused as partials, and the extension suggests that they can.
 - **Proposal (NMRC).** With `format` unset or `"detect"`, compile a source whose key ends in `.md` as Markdown (give the child VFile the key as its path). Markdown partials do not need imports. Otherwise, document that every source is MDX, whatever its extension.
+- **Decision (beta.21).** Changed for `mdxOptions.format: "detect"`: a key that ends in `.md`, `.markdown` or an `mdExtensions` extension is Markdown. Without `format`, and with `"mdx"`, it stays MDX, so existing `.md` documents with `{name}` or components do not change.
+- **Observed** (card `blog-markdown-detect`):
+  - With `format: "detect"`, `Newsletter.md` compiles; the HTML comment is dropped.
+  - In a `.md` source, an `import` line and `{name}` are plain text.
+  - **Differs from the NMRC note:** `<Badge />` in a `.md` source is not text. It is raw HTML, and it is dropped like the comment (the text around it stays). This is the standard Markdown behavior of `@mdx-js/mdx` without `rehype-raw`.
+  - Without `format`, the card `blog-markdown-partial` still shows the MDX error.
 
 ### S11 — Instance names repeat across documents on one page (medium)
 
@@ -187,6 +200,8 @@ Severity is for a typical site:
 - **Impact.** Duplicate IDs and wrong anchor targets on pages that render more than one document.
 - **Proposal (NMRC).** An option to namespace instance names per evaluation (for example `instancePrefix: "post-1"`). Document the workaround.
 - **Workaround.** Combine a page-level document key with `getSourceInstanceId` in the slug prefix.
+- **Decision (beta.21).** No `instancePrefix` option; the workaround is the solution and is documented ("Several articles on one page" in `docs/source-instance-composition.md`). It also fixes root headings that repeat across articles.
+- **Observed** (card `listing-article-prefix`, prefix ``name ? `${slug}-${name}-` : `${slug}-` ``): `first-shipping-a-static-site | first-summary-summary` and `second-caching-for-static-sites | second-summary-summary`, all IDs unique.
 
 ### S5 — Partials see the root's plugin data (low)
 
@@ -194,6 +209,7 @@ Severity is for a typical site:
 - **Observed.** The bio prints the post's value (7 min): only the root VFile data goes into scope, and partials inherit the root scope.
 - **Impact.** Per-document metadata cannot be shown inside the document that produced it.
 - **Proposal (NMRC).** Apply `vfileDataIntoScope` per document (each document's own data over the inherited scope), or document that it is root-only.
+- **Decision (beta.21).** By design, documented: the values come only from the article, so a header in its own document can show the article's reading time. The card is unchanged.
 
 ### S6 — Silent native fallback with a partial registry (low)
 
@@ -203,12 +219,18 @@ Severity is for a typical site:
   - With `disableNativeImportFallback`, the error is clear: `Module "date-fns/locale" is not registered`.
 - **Impact.** It works in development and can fail in a standalone deployment where the package is not traced.
 - **Proposal (NMRC).** In development, warn once per specifier that is loaded natively while `modules` is supplied.
+- **Decision (beta.21).** No automatic warning. Documented, with a complete example of `debug: { nativeImports: true }` (README); `disableNativeImportFallback: true` turns native imports into errors. The cards are unchanged.
 
-### S7 — Native bindings are not checked (low)
+### S7 — Native bindings are not checked (low, fixed in beta.21)
 
 - **Scenario.** `import { greet, gret } from "./badges.mjs"` (misspelled), with no registration.
 - **Observed.** `gret` is `undefined`. A registry binding with the same mistake is an error (`"formatDistance" is not registered for module "date-fns"`).
 - **Proposal (NMRC).** Apply the same own-property check to natively imported namespaces and throw the same message.
+- **Fixed in beta.21** (with `modules` or `sources`; without them it stays standard MDX). Observed on `/stress/modules`:
+  - `import { greet, gret }`: `[module resolution in mdx] Module "file:///…/content/stress/native/badges.mjs" has no export named "gret"`.
+  - `import Badges` from a module without a default export, the name not used: `… has no default export`.
+  - `import * as badges` is not checked: `badges.gret` is `undefined`, as documented.
+  - Same in production and `next dev` with both bundlers, and in standalone output.
 
 ### S1 — Headings with an expression (low, ecosystem)
 
@@ -224,14 +246,17 @@ Severity is for a typical site:
   - `changelog-`
   - TOC text `"Install "`, `""`
 - **Impact.** Ugly or empty anchors and TOC entries.
-- **Proposal.** This belongs to the slug and TOC plugins. NMRC already documents `unified-mdx-expression-values` as the fix. It is not installed here, because dependency changes need the user's approval. The plugins could also resolve simple expressions with `getSourceContext`.
+- **Proposal.** This belongs to the slug and TOC plugins. NMRC already documents `unified-mdx-expression-values` as the fix. The plugins could also resolve simple expressions with `getSourceContext`.
+- **Decision (beta.21).** Documented: `withExpressionValues` gives the value of `{frontmatter.title}` or `{latest}` to the slug and TOC plugins; a prop such as `{props.pkg}` is not resolved, so such a heading needs a written ID. `unified-mdx-expression-values` 1.3.0 is now installed (for S2), but `withExpressionValues` is not applied, so the S1 card is unchanged.
 
 ## Notes (expected behavior)
+
+N1, N2 and N3 are expected behavior; no change (beta.21).
 
 - **N1.** Expressions in code blocks stay literal: ```` ```sh npm install {props.pkg} ``` ```` shows the braces. This is MDX semantics.
 - **N2.** With SCF, a partial used twice repeats its heading IDs (`about-the-author` twice). This is documented; SICF with an instance prefix avoids it.
 - **N3.** An imported partial shadows a `components` entry with the same name (`Callout`), silently. This is MDX scoping.
-- **N4.** A misspelled partial path under SCF ends in a native import of the `https:` key. The message says both "not registered in sources" and the native failure. Listing the closest existing key ("did you mean …/Callout.mdx?") would save time.
+- **N4** (changed in beta.21). A misspelled partial path under SCF ends in a native import of the `https:` key. The message says both "not registered in sources" and the native failure, and since beta.21 it ends with `Did you mean "https://example.com/stress/errors/partials/Callout.mdx"?`. Observed (card `errors-misspelled-partial-variants`): `./partials/callout.mdx` (letter case), `./partials/Callout.md` (extension) and `./Callout.mdx` (another folder) suggest `Callout.mdx`; `./partials/Banner.mdx` gets no suggestion.
 
 ## What works well
 
@@ -246,6 +271,8 @@ Severity is for a typical site:
 - Registry mistakes have precise messages: a missing binding, a subpath, a component without its namespace, and `disableNativeImportFallback` without a registry.
 
 ## Documentation issues (from the audit)
+
+Status (beta.21): D1, D2 and D5 are fixed in the docs; D3 and D4 were fixed before. Checked in the published README: no generic `MDXRemoteProps<…>`, the examples use `onError`, and the README states the Edge runtime status and that `disableImports` and `disableExports` apply only to the article. The `docs/` files are not in the package and were not checked.
 
 - **D1.** README shows `MDXRemoteProps<TScope>` and `MDXRemoteOptions<TScope>`, but both are non-generic in beta.17.
 - **D2.** README examples pass a string to the error component (`error="…"`); the `onError` component receives `{ error: Error }`.

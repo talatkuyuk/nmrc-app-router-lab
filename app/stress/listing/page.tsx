@@ -1,4 +1,4 @@
-import { evaluate, operateOnlyInComposedAst, type EvaluateOptions } from "next-mdx-remote-client/rsc";
+import { evaluate, getSourceInstanceId, operateOnlyInComposedAst, type EvaluateOptions } from "next-mdx-remote-client/rsc";
 import rehypeFlexibleSlug from "rehype-flexible-slug";
 import rehypeFlexibleToc from "rehype-flexible-toc";
 import { components } from "@/components/mdx";
@@ -45,6 +45,40 @@ export default async function Page() {
   );
   for (const result of results) if (result.error) throw result.error;
 
+  // S11 solution (documented): put the name of the article in the prefix.
+  const prefixed = documents.map(() => [] as string[]);
+  const prefixedResults = await Promise.all(
+    documents.map(({ source, sources, baseUrl }, index) => {
+      const slug = baseUrl.split("/").pop()!.replace(/\.mdx$/, "");
+      return evaluate({
+        source,
+        components,
+        options: {
+          ...sharedOptions,
+          sources,
+          mdxOptions: {
+            baseUrl,
+            rehypePlugins: [
+              [
+                rehypeFlexibleSlug,
+                {
+                  prefix(node: object) {
+                    const name = getSourceInstanceId(node as Parameters<typeof getSourceInstanceId>[0]);
+                    return name ? `${slug}-${name}-` : `${slug}-`;
+                  },
+                },
+              ],
+              rehypeRecordHeadings(prefixed[index]),
+              operateOnlyInComposedAst(rehypeFlexibleToc),
+            ],
+          },
+        },
+      });
+    }),
+  );
+  for (const result of prefixedResults) if (result.error) throw result.error;
+  const prefixedIds = prefixed.map((log) => log.map((entry) => entry.split(":")[1]).join(" | "));
+
   const [first, second] = results;
   const hrefs = (scope: Record<string, unknown>) => readToc(scope).map((item) => item.href).join(" | ");
   const summaryIds = headings.map((log) => log.filter((entry) => entry.includes("summary")).join(""));
@@ -74,7 +108,7 @@ export default async function Page() {
       >
         <Check
           id="listing-duplicate-ids"
-          title="Finding S11 · Two documents on one page repeat instance IDs"
+          title="S11 · Without an article prefix, two documents on one page repeat instance IDs"
           tests="Instance names restart in every evaluate(), so the Summary of both posts is the instance summary, and the prefixed heading IDs repeat on the page."
           setup={<code>{"evaluate(first) · evaluate(second) · prefix: getSourceInstanceId"}</code>}
           expected={["First: summary:summary-summary", "Second: summary:summary-summary"]}
@@ -100,6 +134,21 @@ export default async function Page() {
           <p>Both results report the same TOC: {hrefs(first.scope) === hrefs(second.scope) ? "yes" : "no"}</p>
           <p>Same scope object: {first.scope === second.scope ? "yes" : "no"}</p>
           <p>Module-level scope keys: {Object.keys(sharedOptions.scope).join(", ")}</p>
+        </Check>
+        <Check
+          id="listing-article-prefix"
+          title="S11 solved · The article's name in the heading ID prefix"
+          tests="The documented solution: the prefix function adds the article's slug before the instance name. The Summary IDs and the root headings are unique across the two articles."
+          setup={<code>{"prefix: (node) => name ? `${slug}-${name}-` : `${slug}-` · name = getSourceInstanceId(node)"}</code>}
+          expected={[
+            "First: first-shipping-a-static-site | first-summary-summary",
+            "Second: second-caching-for-static-sites | second-summary-summary",
+            "Unique: yes",
+          ]}
+        >
+          <p data-testid="probe">First: {prefixedIds[0]}</p>
+          <p>Second: {prefixedIds[1]}</p>
+          <p>Unique: {new Set([...prefixed[0], ...prefixed[1]].map((entry) => entry.split(":")[1])).size === prefixed[0].length + prefixed[1].length ? "yes" : "no"}</p>
         </Check>
       </CheckGroup>
     </>

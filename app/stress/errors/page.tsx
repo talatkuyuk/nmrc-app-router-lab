@@ -42,6 +42,21 @@ export default async function Page() {
     ).map(attempt),
   );
   const exportVsScopeContent = await content("exportVsScopeInPartial");
+  const suggestions = await Promise.all(
+    [
+      ["./partials/callout.mdx"],
+      ["./partials/Callout.md"],
+      ["./Callout.mdx"],
+      ["./partials/Banner.mdx"],
+    ].map(async ([path]) => {
+      const { error } = await evaluate({
+        source: `import Callout from "${path}";\n\n<Callout />`,
+        options: CASES.misspelledPartial.options,
+      });
+      const key = /Did you mean "(.+)"\?/.exec(error?.message ?? "")?.[1];
+      return `${path}: ${key ? key.split("/").pop() : "none"}`;
+    }),
+  );
 
   return (
     <>
@@ -76,14 +91,29 @@ export default async function Page() {
         </Check>
         <Check
           id="errors-misspelled-partial"
-          title="Note N4 · A misspelled partial path ends in a native import"
-          tests="The root imports ./partials/Calout.mdx; sources has Callout.mdx. The key is missing, so NMRC tries a native import of the https URL. The message says both, but not which keys exist."
+          title="N4 changed (beta.21) · A misspelled partial path suggests the similar key"
+          tests="The root imports ./partials/Calout.mdx; sources has Callout.mdx. The key is missing, so NMRC tries a native import of the https URL; since beta.21 the message ends with the similar key of sources."
           setup={<code>{'import Callout from "./partials/Calout.mdx" · sources: { …/Callout.mdx }'}</code>}
           expected={[
             'Returned error (Error): [source composition in mdx] Module "https://example.com/stress/errors/partials/Calout.mdx" is not registered in "sources", and its native import failed:',
+            'Did you mean "https://example.com/stress/errors/partials/Callout.mdx"?',
           ]}
         >
           <pre data-testid="probe">{misspelled}</pre>
+        </Check>
+        <Check
+          id="errors-misspelled-partial-variants"
+          title="N4 · Which paths get a suggestion"
+          tests="Letter case, another extension and another folder suggest Callout.mdx; an unrelated name does not."
+          setup={<code>{"./partials/callout.mdx · ./partials/Callout.md · ./Callout.mdx · ./partials/Banner.mdx"}</code>}
+          expected={[
+            "./partials/callout.mdx: Callout.mdx",
+            "./partials/Callout.md: Callout.mdx",
+            "./Callout.mdx: Callout.mdx",
+            "./partials/Banner.mdx: none",
+          ]}
+        >
+          <pre data-testid="probe">{suggestions.join("\n")}</pre>
         </Check>
         <Check
           id="errors-export-vs-scope"

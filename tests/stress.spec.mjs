@@ -3,15 +3,15 @@ import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.m
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
- * behavior of NMRC 3.1.0-beta.19; cards titled "Finding S…" document a break
+ * behavior of NMRC 3.1.0-beta.21; cards titled "Finding S…" document a break
  * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
  * finding can be closed.
  */
 
 const CARDS = {
-  "/stress/guide": ["guide-props-twice", "guide-expression-headings", "guide-conditional", "guide-wrapper"],
-  "/stress/inline-partial": ["inline-nesting"],
-  "/stress/blog": ["blog-repeated-ids", "blog-vfile-data", "blog-markdown-partial"],
+  "/stress/guide": ["guide-props-twice", "guide-expression-headings", "guide-conditional", "guide-conditional-resolved", "guide-wrapper"],
+  "/stress/inline-partial": ["inline-nesting", "inline-span-components"],
+  "/stress/blog": ["blog-repeated-ids", "blog-vfile-data", "blog-markdown-partial", "blog-markdown-detect"],
   "/stress/modules": [
     "modules-client-component",
     "modules-server-component",
@@ -21,11 +21,14 @@ const CARDS = {
     "modules-subpath-fallback",
     "modules-missing-binding",
     "modules-misspelled-native",
+    "modules-missing-default-native",
+    "modules-namespace-native",
     "modules-native-elements",
   ],
   "/stress/errors": [
     "errors-syntax-in-partial",
     "errors-misspelled-partial",
+    "errors-misspelled-partial-variants",
     "errors-export-vs-scope",
     "errors-export-vs-scope-in-root",
     "errors-yaml-in-partial",
@@ -33,7 +36,7 @@ const CARDS = {
     "errors-missing-component",
     "errors-on-error-control",
   ],
-  "/stress/listing": ["listing-duplicate-ids", "listing-shared-scope"],
+  "/stress/listing": ["listing-duplicate-ids", "listing-shared-scope", "listing-article-prefix"],
   "/stress/footnotes": ["footnotes-jsx-expressions"],
   "/stress/native-hooks-runtime": [
     "native-runtime-react-plain",
@@ -138,6 +141,16 @@ base.describe("/stress/inline-partial", () => {
       expect(errors).toEqual([]);
     }
   });
+});
+
+base("S3 solved: the inline use with components={{ p: \"span\" }} keeps one paragraph", async ({ page }) => {
+  await page.goto("/stress/inline-partial", { waitUntil: "load" });
+  for (const id of ["inline-fixed-once", "inline-fixed-per-occurrence"]) {
+    const fixed = page.getByTestId(id);
+    await expect(fixed.locator("p")).toHaveCount(1);
+    await expect(fixed.locator("p > span > strong")).toHaveText("back up your configuration.");
+    await expect(fixed.locator("p p")).toHaveCount(0);
+  }
 });
 
 test.describe("/stress/blog", () => {

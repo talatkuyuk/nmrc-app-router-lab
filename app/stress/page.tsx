@@ -20,7 +20,7 @@ const ROUTES = [
 export default function Page() {
   return (
     <>
-      <p className="kicker">Stress test · NMRC 3.1.0-beta.19 · App Router</p>
+      <p className="kicker">Stress test · NMRC 3.1.0-beta.21 · App Router</p>
       <h1>Stress routes</h1>
       <section className="panel explain">
         Realistic content and common mistakes, to find where NMRC breaks or

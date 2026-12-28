@@ -1,6 +1,6 @@
 # Next.js 16 App Router — Module Resolution and Import
 
-Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.19`, intended to be placed alongside the existing consumers in [next-mdx-remote-client-consumers](https://github.com/talatkuyuk/next-mdx-remote-client-consumers).
+Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.21`, intended to be placed alongside the existing consumers in [next-mdx-remote-client-consumers](https://github.com/talatkuyuk/next-mdx-remote-client-consumers).
 
 Uses Next.js and `@next/mdx` 16.5.3, React 19.3.1, TypeScript 6.0.3 and Playwright 1.66.1. React and TypeScript are pinned; the other direct dependencies use caret ranges, and the committed `package-lock.json` fixes the installed versions. No NMRC source checkout, links or overrides are required. Trusted local MDX only; Node.js runtime, localhost.
 
@@ -22,7 +22,7 @@ Production Turbopack: `npm run build && npm start`.
 
 Webpack (macOS/Linux): `npm run validate:webpack` or `npm run dev:webpack`. The Webpack scripts select the separate loader configuration using `NMRC_BUNDLER=webpack`. The scoped `react-server` resolver rule for precompiled RSC MDX follows the existing NMRC Webpack tutorial. For the `-raw-glob` routes, Webpack loads `content/runtime/partials/*.mdx` as `asset/source` and swaps `lib/raw-partials.ts` (Turbopack `import.meta.glob`) for `lib/raw-partials.webpack.ts` (`import.meta.webpackContext`). Both `/scf-raw-glob` and `/sicf-raw-glob` use it.
 
-Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 268 browser tests (134 per browser mode; the parallel-request test runs only in one mode, so 267 run and 1 is skipped), organized as:
+Playwright runs against a production build, with and without JavaScript, on port 3216 (override via `NMRC_TEST_PORT`). It does not suppress console/page errors. Each standard bundler run has 270 browser tests (135 per browser mode; the parallel-request test runs only in one mode, so 269 run and 1 is skipped), organized as:
 
 | File | Covers |
 | --- | --- |
@@ -159,4 +159,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.19` with Node 24.22.3: strict package and app typechecks, production builds and all 267 Playwright tests that run (1 skipped by design) pass with both Turbopack and Webpack. The 24 `/native-fallback` tests and the 8 `stress-standalone` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.21` and `unified-mdx-expression-values@1.3.0` with Node 24.22.3: strict package and app typechecks, production builds and all 269 Playwright tests that run (1 skipped by design) pass with both Turbopack and Webpack. The 24 `/native-fallback` tests and the 8 `stress-standalone` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.

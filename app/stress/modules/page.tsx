@@ -76,6 +76,20 @@ Correct: {greet("Ada")} · misspelled: {typeof gret}`,
     options: { modules: {}, mdxOptions: { baseUrl } },
   });
 
+  const missingDefault = await evaluate({
+    source: `import Badges from "./badges.mjs";
+
+No default export, and the name is not used.`,
+    options: { modules: {}, mdxOptions: { baseUrl } },
+  });
+
+  const namespaceNative = await evaluate({
+    source: `import * as badges from "./badges.mjs";
+
+Namespace: {badges.greet("Ada")} · misspelled: {typeof badges.gret}`,
+    options: { modules: {}, mdxOptions: { baseUrl } },
+  });
+
   const nativeElements = await evaluate({
     source: `import { StaticBadge } from "./badges.mjs";
 
@@ -146,7 +160,7 @@ Native: <StaticBadge>native badge</StaticBadge>`,
         </Check>
         <Check
           id="modules-subpath-fallback"
-          title="Finding S6 · With the default fallback the subpath loads natively, silently"
+          title="S6 (documented) · With the default fallback the subpath loads natively, silently"
           tests="The same document with the default fallback: date-fns/locale is loaded with a native import() from node_modules. It works here, but nothing tells the developer that the import bypassed the registry; in standalone output an untraced package is missing at run time."
           setup={<code>{'modules: { "date-fns": { format } } · fallback enabled (default)'}</code>}
           expected={["German: 15. Januar 2026"]}
@@ -164,12 +178,30 @@ Native: <StaticBadge>native badge</StaticBadge>`,
         </Check>
         <Check
           id="modules-misspelled-native"
-          title="Finding S7 · A misspelled binding from a native module is undefined"
-          tests="A registry binding is checked, a natively imported one is not: import { gret } from a local module gives undefined instead of an error, unlike ES modules."
+          title="S7 fixed (beta.21) · A misspelled binding from a native module is an error"
+          tests="With modules or sources, NMRC checks the names imported from a native module, as JavaScript does: import { gret } is an error (beta.19: gret was undefined)."
           setup={<code>{'import { greet, gret } from "./badges.mjs" · modules: {} · file: baseUrl'}</code>}
-          expected={["Correct: Hello, Ada · misspelled: undefined"]}
+          expected={['[module resolution in mdx] Module "file:///', '/content/stress/native/badges.mjs" has no export named "gret"']}
         >
           <Outcome result={misspelledNative} />
+        </Check>
+        <Check
+          id="modules-missing-default-native"
+          title="S7 · A missing default export of a native module is an error, even if unused"
+          tests="badges.mjs has only named exports. The default import is an error although the document never uses the name."
+          setup={<code>{'import Badges from "./badges.mjs" · modules: {} · Badges not used'}</code>}
+          expected={['/content/stress/native/badges.mjs" has no default export']}
+        >
+          <Outcome result={missingDefault} />
+        </Check>
+        <Check
+          id="modules-namespace-native"
+          title="S7 · A namespace import of a native module is not checked"
+          tests="import * as badges is not checked (as documented): a misspelled member is undefined, as in JavaScript."
+          setup={<code>{'import * as badges from "./badges.mjs" · {typeof badges.gret}'}</code>}
+          expected={["Namespace: Hello, Ada · misspelled: undefined"]}
+        >
+          <Outcome result={namespaceNative} />
         </Check>
         <Check
           id="modules-native-elements"

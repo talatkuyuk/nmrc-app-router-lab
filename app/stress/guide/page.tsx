@@ -1,4 +1,5 @@
-import { evaluate, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import { evaluate, getSourceContext, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import { remarkMdxResolveExpressions } from "unified-mdx-expression-values";
 import remarkGfm from "remark-gfm";
 import rehypeFlexibleSlug from "rehype-flexible-slug";
 import rehypeFlexibleToc from "rehype-flexible-toc";
@@ -6,7 +7,7 @@ import { components } from "@/components/mdx";
 import { readToc, Toc } from "@/components/toc";
 import { getZonePrefix } from "@/lib/document-prefix";
 import { readStressContent } from "@/lib/stress-content";
-import { rehypeRecordHeadings } from "@/lib/stress-plugins";
+import { documentOf, rehypeRecordHeadings } from "@/lib/stress-plugins";
 import { Check, CheckGroup } from "../../checks/_components/check";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,50 @@ export default async function Page() {
     },
   });
   if (result.error) throw result.error;
+
+  // S2 (unified-mdx-expression-values 1.3.0): resolve {showFaq && <Faq />} at compile time.
+  async function resolved(showFaq: boolean) {
+    const log: string[] = [];
+    const rootUses: string[] = [];
+    // Records the JSX elements and expressions at the top level of the root document.
+    const recordRootUses = () => (tree: { children?: { type: string; name?: string }[] }) => {
+      if (documentOf(tree) !== "root") return;
+      for (const node of tree.children ?? []) {
+        if (node.type === "mdxJsxFlowElement") rootUses.push(node.name ?? "");
+        if (node.type === "mdxFlowExpression") rootUses.push("{…}");
+      }
+    };
+    const evaluated = await evaluate({
+      source,
+      components,
+      options: {
+        sources,
+        sourcesCompilation: "compile-per-occurrence",
+        parseFrontmatter: true,
+        scope: { showFaq, site: "docs" },
+        vfileDataIntoScope: "toc",
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [[remarkMdxResolveExpressions, { getContext: getSourceContext }], remarkGfm],
+          rehypePlugins: [
+            [rehypeFlexibleSlug, { prefix: getZonePrefix }],
+            rehypeRecordHeadings(log),
+            recordRootUses,
+            operateOnlyInComposedAst(rehypeFlexibleToc),
+          ],
+        },
+      },
+    });
+    if (evaluated.error) throw evaluated.error;
+    const hrefs = readToc(evaluated.scope).map((item) => item.href);
+    const faqHeadings = log.filter((entry) => entry.includes("questions") || entry.includes("windows"));
+    return {
+      rendered: faqHeadings.join(", ") || "none",
+      uses: rootUses.join(", "),
+      toc: hrefs.filter((href) => href.includes("questions") || href.includes("windows")).join(", ") || "none",
+    };
+  }
+  const [faqShown, faqHidden] = await Promise.all([resolved(true), resolved(false)]);
 
   const toc = readToc(result.scope);
   const inToc = (id: string) => toc.some((item) => item.href === `#${id}`);
@@ -77,7 +122,7 @@ export default async function Page() {
         </Check>
         <Check
           id="guide-expression-headings"
-          title="Finding S1 · Headings with an expression lose it in the ID and the TOC"
+          title="S1 (documented) · Headings with an expression lose it in the ID and the TOC"
           tests="### Install {props.pkg}, ## What's new in {latest} and # {frontmatter.title} render the value, but the slug and the TOC text are built from the static text only: IDs end with '-', the h1 has an empty ID and the Changelog heading has no TOC text."
           setup={<code>{"### Install {props.pkg} · ## What's new in {latest} · # {frontmatter.title}"}</code>}
           expected={[
@@ -96,7 +141,7 @@ export default async function Page() {
         </Check>
         <Check
           id="guide-conditional"
-          title="Finding S2 · A conditional partial is rendered but missing from the TOC"
+          title="S2 · Without the plugin, a conditional partial is rendered but missing from the TOC"
           tests="{showFaq && <Faq />} renders the FAQ, but the use is inside an expression: it is not an instance (no prefix) and it is not composed, so its headings are not in the TOC. Nothing warns. Since beta.18, getSourceId names Faq.mdx for its headings (beta.17: root)."
           setup={<code>{"{showFaq && <Faq />} · scope: { showFaq: true }"}</code>}
           expected={[
@@ -110,6 +155,26 @@ export default async function Page() {
           </p>
           <p>Document: {[...new Set(faq.map((entry) => entry.split(":")[0]))].join(", ")}</p>
           <p>In TOC: {inToc("frequently-asked-questions") ? "yes" : "no"}</p>
+        </Check>
+        <Check
+          id="guide-conditional-resolved"
+          title="S2 solved · remarkMdxResolveExpressions resolves the condition at compile time"
+          tests="The same article with remarkMdxResolveExpressions first in remarkPlugins and getContext: getSourceContext (unified-mdx-expression-values 1.3.0). showFaq comes from scope: true puts <Faq /> in the place of the condition, so it is an instance and its headings are in the TOC; false removes it from the root. The import stays, so Faq.mdx is still compiled (its headings reach ordinary plugins) but not rendered."
+          setup={<code>{"remarkPlugins: [[remarkMdxResolveExpressions, { getContext: getSourceContext }], …] · scope: { showFaq }"}</code>}
+          expected={[
+            "showFaq true, root uses: Install, Install, Callout, Changelog, Faq",
+            "showFaq true, headings: faq:faq-frequently-asked-questions, faq:faq-does-acme-cli-support-windows",
+            "showFaq true, TOC: #faq-frequently-asked-questions, #faq-does-acme-cli-support-windows",
+            "showFaq false, root uses: Install, Install, Callout, Changelog",
+            "showFaq false, TOC: none",
+          ]}
+        >
+          <p data-testid="probe">showFaq true, root uses: {faqShown.uses}</p>
+          <p>showFaq true, headings: {faqShown.rendered}</p>
+          <p>showFaq true, TOC: {faqShown.toc}</p>
+          <p>showFaq false, root uses: {faqHidden.uses}</p>
+          <p>showFaq false, compiled headings: {faqHidden.rendered}</p>
+          <p>showFaq false, TOC: {faqHidden.toc}</p>
         </Check>
         <Check
           id="guide-wrapper"
