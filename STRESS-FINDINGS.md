@@ -27,7 +27,6 @@ Severity is for a typical site:
 | S16 | high (dev), Node.js bug | `/stress/native-throws` | A native module that throws while it loads stops `next dev` (Turbopack and Webpack); production returns the error. Cause: nodejs/node#67964. |
 | S9 | high, fixed in the next beta | `/stress/errors`, `/stress/errors/frontmatter` | Invalid YAML in the root frontmatter rejects `evaluate()` and bypasses `MDXRemote`'s `onError`; in a partial the error does not name the partial. |
 | S8 | medium, fixed in the next beta | `/stress/errors` | `export const title` in a partial plus `scope.title` on the page: `Identifier 'title' has already been declared`, without the document or the cause. |
-| S10 | medium | `/stress/errors`, `/stress/errors/missing-component` | A missing component is not reported by `evaluate()`; it fails at render time, so `onError` cannot handle it. |
 | S2 | medium | `/stress/guide` | `{showFaq && <Faq />}` renders the partial but leaves it out of the composed TOC and without an instance, with no warning. |
 | S3 | medium | `/stress/inline-partial` | `Before you upgrade, <Warning />` renders `<p>` inside `<p>`; the browser splits it and React reports a hydration error (#418). |
 | S4 | medium | `/stress/blog` | A `.md` partial is compiled as MDX: an HTML comment fails the whole post. |
@@ -144,16 +143,6 @@ Severity is for a typical site:
   - leave out the scope keys that the document declares, so its own declaration wins; or
   - throw `[source composition in mdx] "title" is declared in /…/Note.mdx and also passed in scope.`
 
-### S10 — Missing components are only found at render time (medium)
-
-- **Scenario.** `<PricingTable plan="pro" />`, with the component neither imported nor in `components`.
-- **Observed.**
-  - `evaluate()` returns no error.
-  - `MDXRemote` with `onError` renders the content, and React throws `Expected component \`PricingTable\` to be defined` while rendering.
-  - The route answers 500; `error.tsx` receives the redacted error (#441).
-- **Impact.** A frequent author mistake is not handled by the error handling that NMRC offers.
-- **Proposal (NMRC).** An option or development check that compares the JSX component names a document references (and does not import) with the keys of `components`, and returns an `error` that lists the missing ones. At least, document that render-time errors need an error boundary (`error.tsx`) and are not passed to `onError`.
-
 ### S2 — Partials inside expressions silently leave the composed analysis (medium)
 
 - **Scenario.** `{showFaq && <Faq />}`, a common way to show a section conditionally.
@@ -259,4 +248,4 @@ Severity is for a typical site:
   - the rule that `disableImports` and `disableExports` apply to the root document only;
   - the rules for SICF instance name collisions;
   - the Edge runtime status;
-  - which errors come back as `error` and which are thrown or happen at render time (see S9 and S10).
+  - which errors come back as `error` and which are thrown or happen at render time (see S9).
