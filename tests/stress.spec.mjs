@@ -60,7 +60,7 @@ const ids = (locator) => locator.evaluateAll((elements) => elements.map((element
 
 test("index lists every stress route", async ({ page }) => {
   await visit(page, "/stress");
-  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(14);
+  await expect(page.getByTestId("stress-routes").getByRole("link")).toHaveCount(16);
 });
 
 for (const [route, cards] of Object.entries(CARDS)) {
@@ -209,13 +209,27 @@ test.describe("/stress/modules", () => {
   });
 });
 
-/** Routes that fail while rendering: the server answers 500 and error.tsx renders on the client. */
+/**
+ * Routes that fail while rendering, on purpose: the server answers 500 and
+ * error.tsx renders on the client. Both errors are expected behavior.
+ * `next dev` shows the real message (`devMessage`); production redacts it.
+ */
 const RENDER_FAILURES = {
-  "/stress/native-hooks": "Finding S13: a native component that calls a hook",
-  "/stress/errors/missing-component": "A missing component with onError (MDX error at render time)",
+  // Expected with two copies of React: badges.mjs loads its own "react" through
+  // Node.js, not the copy that renders the page, so useId() has no active renderer.
+  "/stress/native-hooks": {
+    title: "Finding S13: a native component that calls a hook",
+    devMessage: "Cannot read properties of null (reading 'useId')",
+  },
+  // Normal @mdx-js/mdx behavior: the MDX uses <PricingTable />, but nothing
+  // imports it or provides it in `components`.
+  "/stress/errors/missing-component": {
+    title: "A missing component with onError (MDX error at render time)",
+    devMessage: "Expected component `PricingTable` to be defined",
+  },
 };
 
-for (const [route, title] of Object.entries(RENDER_FAILURES)) {
+for (const [route, { title, devMessage }] of Object.entries(RENDER_FAILURES)) {
   base(`${title} fails at render time (${route})`, async ({ page }, testInfo) => {
     const response = await page.goto(route, { waitUntil: "load" });
     expect(response?.status()).toBe(500);
@@ -224,9 +238,12 @@ for (const [route, title] of Object.entries(RENDER_FAILURES)) {
     if (javaScriptEnabled(testInfo)) {
       await expect(page.getByTestId("error-boundary")).toBeVisible();
       // React 19 production redacts the server error (#441); the digest is kept.
-      await expect(page.getByTestId("error-message")).toHaveText(
-        /Minified React error #441|Server Components render/,
-      );
+      const message = page.getByTestId("error-message");
+      await expect(message).toHaveText(/\S/);
+      const text = await message.innerText();
+      if (!/Minified React error #441|Server Components render/.test(text)) {
+        expect(text).toContain(devMessage);
+      }
     }
   });
 }
@@ -238,6 +255,32 @@ test("S9 fixed: invalid root frontmatter with MDXRemote renders onError", async 
     "onError: [next-mdx-remote-client] error parsing the frontmatter:",
   );
   await expect(page.getByTestId("on-error")).toContainText("this is line 2 of the file.");
+});
+
+// The same MDX as /stress/native-hooks (see RENDER_FAILURES), with recma-mdx-share-react:
+// badges.mjs gets the React that renders the page, so useId() works and nothing fails.
+test("S13 fix: the same MDX as /stress/native-hooks renders with recma-mdx-share-react", async ({ page }) => {
+  await visit(page, "/stress/native-hooks-shared");
+  await expect(page.getByTestId("error-boundary")).toHaveCount(0);
+  const article = page.getByTestId("stress-native-hooks-shared");
+  await expect(article.getByTestId("error")).toHaveCount(0);
+  await expect(article).toHaveText("Native with a hook: id badge");
+  await expect(article.locator('[data-badge="id"]')).toHaveAttribute("id", /^_[A-Za-z]+_\w+_$/);
+});
+
+// The same MDX as /stress/errors/missing-component (see RENDER_FAILURES), with
+// recma-mdx-escape-missing-components: <PricingTable /> is still not provided, but
+// its default value is `() => null`, so it renders nothing and nothing fails.
+test("the same MDX as /stress/errors/missing-component renders with recma-mdx-escape-missing-components", async ({
+  page,
+}) => {
+  await visit(page, "/stress/errors/missing-component-escaped");
+  await expect(page.getByTestId("error-boundary")).toHaveCount(0);
+  await expect(page.getByTestId("on-error")).toHaveCount(0);
+  const article = page.getByTestId("stress-missing-component-escaped");
+  await expect(article.getByRole("heading", { name: "Pricing" })).toBeVisible();
+  // Only the heading: the missing component leaves no text.
+  await expect(article).toHaveText("Pricing");
 });
 
 test.describe("/stress/listing", () => {
