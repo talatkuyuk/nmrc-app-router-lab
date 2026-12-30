@@ -1,6 +1,6 @@
-# Next.js 16 App Router — Module Resolution and Import
+# nmrc-app-router-lab
 
-Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.21`, intended to be placed alongside the existing consumers in [next-mdx-remote-client-consumers](https://github.com/talatkuyuk/next-mdx-remote-client-consumers).
+Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.21`.
 
 Uses Next.js and `@next/mdx` 16.5.3, React 19.3.1, TypeScript 6.0.3 and Playwright 1.66.1. React and TypeScript are pinned; the other direct dependencies use caret ranges, and the committed `package-lock.json` fixes the installed versions. No NMRC source checkout, links or overrides are required. Trusted local MDX only; Node.js runtime, localhost.
 

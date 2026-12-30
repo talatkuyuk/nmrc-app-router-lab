@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import "./globals.css";
 
-export const metadata = { title: "NMRC — Module Resolution and Import" };
+export const metadata = { title: "NMRC App Router Lab" };
 export const runtime = "nodejs";
 
 export default function RootLayout({ children }: { children: ReactNode }) {

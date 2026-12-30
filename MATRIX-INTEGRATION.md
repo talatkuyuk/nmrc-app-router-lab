@@ -6,7 +6,7 @@ The app can be validated independently without modifying the original 12 consume
 
 ```json
 {
-  "name": "next16-app-router-module-resolution-and-import",
+  "name": "nmrc-app-router-lab",
   "kind": "app",
   "react": 19,
   "next": 16,
@@ -39,10 +39,10 @@ The new app will use its own Playwright configuration and report directory. The 
 5. From the repository root:
 
 ```sh
-npm run setup -- next16-app-router-module-resolution-and-import
+npm run setup -- nmrc-app-router-lab
 npm run fixtures:check
-npm run versions -- next16-app-router-module-resolution-and-import
-npm run validate -- next16-app-router-module-resolution-and-import
+npm run versions -- nmrc-app-router-lab
+npm run validate -- nmrc-app-router-lab
 ```
 
-Install Chromium inside the app first (`cd next16-app-router-module-resolution-and-import && npm run browser:install`) if it has not already been installed. Commit its generated lockfile after verification. Do not add the new project to older-version all-consumer comparisons unless those versions support its feature contract.
+Install Chromium inside the app first (`cd nmrc-app-router-lab && npm run browser:install`) if it has not already been installed. Commit its generated lockfile after verification. Do not add the new project to older-version all-consumer comparisons unless those versions support its feature contract.

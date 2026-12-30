@@ -4,3 +4,11 @@ next-env.d.ts
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+# Local files, logs and credentials
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+.npmrc
