@@ -2,7 +2,7 @@
 
 Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
 
-Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested), and on 3.1.0-beta.24 with @mdx-js/mdx 3.2.0 (production builds, standalone output and `next dev`; no finding changed, and S16 still stops `next dev`; beta.22 and beta.23 were not tested), and on 3.1.0-beta.25 (production builds and standalone output, not `next dev`; no finding changed; `disableNativeImportFallback` is now `disableNativeImports` and `debug` is now `debugNativeImports` and `printCompiledSource`; the old names are ignored at runtime without a warning, only TypeScript reports them), and on 3.1.0-beta.26 (production builds and standalone output, not `next dev`; no finding changed; new: the path of the article in error messages, hints in `modules` errors, see "What works well", and N7). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested), and on 3.1.0-beta.24 with @mdx-js/mdx 3.2.0 (production builds, standalone output and `next dev`; no finding changed, and S16 still stops `next dev`; beta.22 and beta.23 were not tested), and on 3.1.0-beta.25 (production builds and standalone output, not `next dev`; no finding changed; `disableNativeImportFallback` is now `disableNativeImports` and `debug` is now `debugNativeImports` and `printCompiledSource`; the old names are ignored at runtime without a warning, only TypeScript reports them), and on 3.1.0-beta.26 (production builds and standalone output, not `next dev`; no finding changed; new: the path of the article in error messages, hints in `modules` errors, see "What works well", and N7), and on 3.1.0-beta.27 (production builds and standalone output, not `next dev`; S4 fixed, N7 documented, and the namespace hint covers named imports). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
 
 Legend:
 
@@ -29,7 +29,7 @@ Severity is for a typical site:
 | S8 | fixed (beta.19) | `/stress/errors` | Up to beta.18, `export const title` in a partial plus `scope.title` on the page was `Identifier 'title' has already been declared`. beta.19: the partial's own value wins; in the article the clash stays an error that names `scope`. |
 | S2 | solved (plugin), documented | `/stress/guide` | `{showFaq && <Faq />}` is left out of the composed TOC and has no instance. `remarkMdxResolveExpressions` (unified-mdx-expression-values 1.3.0) resolves the condition at compile time. |
 | S3 | solved (existing API), documented | `/stress/inline-partial` | `Before you upgrade, <Warning />` renders `<p>` inside `<p>`. `<Warning components={{ p: "span" }} />` gives valid HTML. |
-| S4 | changed (beta.21) | `/stress/blog` | A `.md` partial is MDX by default; with `mdxOptions.format: "detect"` it is Markdown and an HTML comment works. |
+| S4 | fixed (beta.27) | `/stress/blog` | Up to beta.26, a `.md` partial was MDX unless `mdxOptions.format` was `"detect"`. Since beta.27 it is Markdown by default; `format: "mdx"` keeps it MDX. |
 | S11 | solved (existing API), documented | `/stress/listing` | Instance names restart in every `evaluate()` (`summary-summary` twice); the article's name in the slug prefix makes all IDs unique. |
 | S5 | by design, documented | `/stress/blog` | A partial sees the article's plugin data (`readingTime`), not its own. |
 | S6 | documented | `/stress/modules` | An unregistered subpath loads natively without a signal; `debugNativeImports: true` shows it. |
@@ -181,7 +181,7 @@ Severity is for a typical site:
 - **Decision (beta.21).** No code change; solved with the existing API and documented ("Use a document inside a sentence" in `docs/source-composition.md`). Not automatic, because the inline use and the use that stands alone share one compiled document.
 - **Observed** (card `inline-span-components`): `Before you upgrade, <Warning components={{ p: "span" }} />` renders `<p>Before you upgrade, <span><strong>back up your configuration.</strong></span></p>` with `compile-once` and with `compile-per-occurrence`. One paragraph, valid HTML, `Warning.mdx` unchanged. The card without the prop still has the hydration error.
 
-### S4 — `.md` partials are compiled as MDX (medium)
+### S4 — `.md` partials are compiled as MDX (medium, fixed in beta.27)
 
 - **Scenario.** `import Newsletter from "./partials/Newsletter.md"`, where the file is plain Markdown with an HTML comment.
 - **Observed.** `error compiling MDX in /stress/markdown/partials/Newsletter.md: Unexpected character '!' …`. The whole post fails. The message is clear (file, line, code frame).
@@ -193,7 +193,8 @@ Severity is for a typical site:
   - In a `.md` source, an `import` line and `{name}` are plain text.
   - `<Badge />` in a `.md` source is raw HTML, and it is dropped like the comment (the text around it stays). An HTML block on its own lines (`<div>Inside a block div.</div>`) is dropped together with its text. This is the standard Markdown behavior of `@mdx-js/mdx` without `rehype-raw`.
   - An earlier NMRC note said components in a `.md` document are "normal text"; that was an error in the note, not in the docs. NMRC confirmed that the docs say components do not work in a `.md` document, and corrected the docs to say that a block of HTML is removed with its text (not checked here: `docs/` is not in the npm package).
-  - Without `format`, the card `blog-markdown-partial` still shows the MDX error.
+- **Fixed in beta.27.** Without `format`, the extension of a `sources` key decides, as `"detect"` and the path of the article do. Observed: `Newsletter.md` renders without `format` (card `blog-markdown-partial`) and is an MDX syntax error with `format: "mdx"` (card `blog-markdown-as-mdx`). The table in the README section "MDX or Markdown?" was checked with a script in Node.js: every row matches, with SCF and SICF.
+  - This changes existing sites: in a `.md` partial with MDX, `{props.name}` becomes plain text and components disappear, without an error. Rename it to `.mdx` or set `format: "mdx"`.
 
 ### S11 — Instance names repeat across documents on one page (medium)
 
@@ -264,8 +265,8 @@ N1, N2 and N3 are expected behavior; no change (beta.21).
   - The plugin also hides a misspelled component name. Its `test` option limits it to chosen components.
 - **N6** (decided, no change). Option names that were renamed or removed during the 3.1.0 betas, such as `disableNativeImportFallback` (now `disableNativeImports` in beta.25), are ignored at runtime without an error or a warning; only TypeScript reports them.
   - **Decision (beta.25).** NMRC needs no error or warning for the old names: the betas are new and nobody depends on them.
-- **N7** (beta.26, open). With `source: { value, path }` and no `mdxOptions.format`, a path that ends in `.md` makes the article Markdown: `{1 + 1}` stays literal, without an error (card `errors-article-path-markdown`). beta.25 did the same, but the beta.26 README recommends `path` ("Show the file name in the error") and does not mention the extension. `format: "mdx"` keeps the article MDX. A `.md` partial in `sources` is MDX by default (S4), so the two differ.
-  - **Proposal (NMRC docs).** Say in that section that a `.md` path selects Markdown unless `format: "mdx"` is set.
+- **N7** (documented in beta.27). With `source: { value, path }` and no `mdxOptions.format`, a path that ends in `.md` makes the article Markdown: `{1 + 1}` stays literal, without an error (card `errors-article-path-markdown`). This comes from `@mdx-js/mdx` and did not change. `format: "mdx"` keeps the article MDX.
+  - **Decision (beta.27).** Documented in the README ("MDX or Markdown?"), and a `.md` partial in `sources` now follows the same rule (S4).
 
 ## What works well
 
@@ -279,8 +280,8 @@ N1, N2 and N3 are expected behavior; no change (beta.21).
 - With `source: { value, path }`, errors in the article name its file too (beta.26, card `errors-article-path`). An absolute path is shortened: relative to the project folder, or `.../blog/article.mdx` outside it.
 - `onError` receives compile errors.
 - Registry mistakes have precise messages: a missing binding, a subpath, a component without its namespace, and `disableNativeImports` without a registry.
-  Since beta.26, a component without its namespace and a missing default export also say how to register the module (cards `modules-not-a-namespace` and `modules-missing-default-registry`).
-- A `VFile` passed as `source` can be used again (beta.26). Up to beta.25, the compiled code replaced its value, so a second `evaluate()` failed with `Could not parse expression with acorn`. Checked with a script in Node.js, not in a route.
+  Since beta.26, a component without its namespace and a missing default export also say how to register the module; since beta.27 the first one covers named imports too (cards `modules-not-a-namespace` and `modules-missing-default-registry`).
+- A `VFile` passed as `source` can be used again (beta.26). Up to beta.25, the compiled code replaced its value, so a second `evaluate()` failed with `Could not parse expression with acorn`. Checked with a script in Node.js, not in a route. The copy shares its `data` with the original by design; use a new `VFile` for each concurrent call.
 
 ## Documentation issues (from the audit)
 

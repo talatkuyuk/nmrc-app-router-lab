@@ -3,7 +3,7 @@ import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.m
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
- * behavior of NMRC 3.1.0-beta.26; cards titled "Finding S…" document a break
+ * behavior of NMRC 3.1.0-beta.27; cards titled "Finding S…" document a break
  * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
  * finding can be closed.
  */
@@ -11,7 +11,7 @@ import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.m
 const CARDS = {
   "/stress/guide": ["guide-props-twice", "guide-expression-headings", "guide-conditional", "guide-conditional-resolved", "guide-wrapper"],
   "/stress/inline-partial": ["inline-nesting", "inline-span-components"],
-  "/stress/blog": ["blog-repeated-ids", "blog-vfile-data", "blog-markdown-partial", "blog-markdown-detect"],
+  "/stress/blog": ["blog-repeated-ids", "blog-vfile-data", "blog-markdown-partial", "blog-markdown-as-mdx", "blog-markdown-detect"],
   "/stress/modules": [
     "modules-client-component",
     "modules-server-component",

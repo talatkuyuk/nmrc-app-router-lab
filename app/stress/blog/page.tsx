@@ -41,7 +41,14 @@ export default async function Page() {
     options: { sources: markdown.sources, mdxOptions: { baseUrl: markdown.baseUrl } },
   });
 
-  // S4 (beta.21): with format "detect", a .md key of sources is compiled as Markdown.
+  // format "mdx" keeps every document MDX, whatever its extension.
+  const withMarkdownAsMdx = await evaluate({
+    source: markdown.source,
+    components,
+    options: { sources: markdown.sources, mdxOptions: { baseUrl: markdown.baseUrl, format: "mdx" } },
+  });
+
+  // "detect" is the default since beta.27: a .md key of sources is compiled as Markdown.
   const literal = `${STRESS_BASE}markdown/partials/Literal.md`;
   const detected = await evaluate({
     source: `${markdown.source}\nimport Literal from "./partials/Literal.md";\n\n<Literal />\n`,
@@ -100,19 +107,28 @@ export default async function Page() {
         </Check>
         <Check
           id="blog-markdown-partial"
-          title="S4 · Without format, a .md partial is compiled as MDX (by design)"
-          tests="Newsletter.md is plain Markdown with an HTML comment. Without mdxOptions.format (or with 'mdx') sources are compiled as MDX, so the comment is a syntax error and the whole post fails. The message names the file and the line. NMRC keeps this default so that existing .md documents do not change; see the next card."
+          title="S4 fixed (beta.27) · Without format, a .md partial is Markdown"
+          tests="Newsletter.md is plain Markdown with an HTML comment. Since beta.27 the extension of a sources key decides the format, as the path of the article does, so the post renders and the comment is dropped (beta.26: compiled as MDX, a syntax error)."
           setup={<code>{'import Newsletter from "./partials/Newsletter.md" · <!-- TODO … -->'}</code>}
+          expected={["Newsletter", "Get one email a month."]}
+        >
+          <Outcome result={withMarkdown} />
+        </Check>
+        <Check
+          id="blog-markdown-as-mdx"
+          title="S4 · With format: 'mdx', a .md partial is MDX"
+          tests="The same post with mdxOptions.format: 'mdx', the setting for .md files that contain MDX. The HTML comment is then a syntax error and the whole post fails; the message names the file and the line."
+          setup={<code>{'mdxOptions: { format: "mdx" } · import Newsletter from "./partials/Newsletter.md" · <!-- TODO … -->'}</code>}
           expected={[
             "[next-mdx-remote-client] error compiling MDX in /stress/markdown/partials/Newsletter.md:",
             "> 3 | <!-- TODO: link the sign-up form -->",
           ]}
         >
-          <Outcome result={withMarkdown} />
+          <Outcome result={withMarkdownAsMdx} />
         </Check>
         <Check
           id="blog-markdown-detect"
-          title="S4 fixed (beta.21) · With format: 'detect', a .md partial is Markdown"
+          title="S4 · With format: 'detect' (the default), a .md partial is Markdown"
           tests="The same post with mdxOptions.format: 'detect'. Newsletter.md compiles and the HTML comment is dropped. In Literal.md, an import line and {name} are plain text; <Badge /> is raw HTML and is dropped like the comment. An HTML block (<div>…</div> on its own lines) is dropped with its text."
           setup={<code>{'mdxOptions: { format: "detect" } · Newsletter.md · Literal.md: import x from "y" · Hello {name}, <Badge /> · <div>Inside a block div.</div>'}</code>}
           expected={["Newsletter", "Get one email a month.", 'import x from "y"', "Hello {name},", "is text here.", "After the block."]}

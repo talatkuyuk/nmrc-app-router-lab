@@ -205,8 +205,8 @@ export default async function Page() {
         </Check>
         <Check
           id="errors-article-path-markdown"
-          title="N7 · A path that ends in .md makes the article Markdown"
-          tests="Without mdxOptions.format, the extension of the path decides the format: the expression in a .md article stays literal, without an error. format: 'mdx' keeps it MDX. (A .md partial in sources is MDX by default, see S4.)"
+          title="N7 (documented) · A path that ends in .md makes the article Markdown"
+          tests="Without mdxOptions.format, the extension of the path decides the format: the expression in a .md article stays literal, without an error. format: 'mdx' keeps it MDX. Since beta.27 a .md partial in sources follows the same rule (S4)."
           setup={<code>{'source: { value, path: "data/article.md" } · with and without mdxOptions.format: "mdx"'}</code>}
           expected={["No format: {1 + 1}", "Format mdx: 2"]}
         >

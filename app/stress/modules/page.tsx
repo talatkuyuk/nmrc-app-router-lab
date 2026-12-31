@@ -150,9 +150,9 @@ Native: <StaticBadge>native badge</StaticBadge>`,
         <Check
           id="modules-not-a-namespace"
           title="A component registered without its namespace"
-          tests="A common mistake: modules maps the specifier to the component function instead of { Plain }. The error names the specifier and, since beta.26, says how to register the module."
+          tests="A common mistake: modules maps the specifier to the component function instead of { Plain }. The error names the specifier and says how to register the module (beta.26), for a default and for a named import (beta.27)."
           setup={<code>{'modules: { "@/components/plain": Plain }'}</code>}
-          expected={['[module resolution in mdx] Expected a preloaded namespace for "@/components/plain". Import it with "import * as X", or register { default: X }.']}
+          expected={['[module resolution in mdx] Expected a preloaded namespace for "@/components/plain". Import it with "import * as X", or register { default: X } for a default import, { X } for a named import.']}
         >
           <Outcome result={notANamespace} />
         </Check>

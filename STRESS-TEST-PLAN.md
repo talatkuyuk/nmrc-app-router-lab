@@ -17,7 +17,7 @@ Option names are those of beta.17. In beta.25, `disableNativeImportFallback` bec
 | --- | --- | --- |
 | Rendering | `evaluate`, `MDXRemote` (`onError`) | `evaluate` returns `error` for compile and run failures. Render-time errors (missing component, throwing component) are not reported and reach `error.tsx`. `prepare()` runs outside `try`: invalid YAML frontmatter rejects `evaluate` and bypasses `onError`. |
 | MRF | `modules`, `disableNativeImportFallback` | Supplying `modules` (even `{}`) enables MRF. Keys are exact text after `from` (`date-fns` does not cover `date-fns/locale`). Native fallback stays on unless disabled; natively imported bindings are not checked. Values must be namespace objects. |
-| SCF | `sources` (`compile-once`) | One compilation per source: the same partial used twice shares heading IDs. Children inherit root scope, not their own VFile data. `.md` keys are compiled as MDX (child VFiles have no path). Missing source keys fall back to a native import with a wrapped error. |
+| SCF | `sources` (`compile-once`) | One compilation per source: the same partial used twice shares heading IDs. Children inherit root scope, not their own VFile data. `.md` keys are compiled as Markdown unless `format: "mdx"` is set (as MDX before beta.27). Missing source keys fall back to a native import with a wrapped error. |
 | SICF | `sourcesCompilation: "compile-per-occurrence"` | Only flow-level `<Partial />` without children, bound by a default import, gets an instance. Inline, with children, inside `{…}` or conditional uses share the first compilation and have no instance. Instance names restart per `evaluate()`. |
 | CAST | `operateInComposedAst`, `operateOnlyInComposedAst` | Analysis only; changes do not reach the page when `sources` is given. Composed plugins run without `this`. Ineligible uses are not composed (missing from a composed TOC, without a warning). |
 | Plugin helpers | `getSourceId`, `getSourceInstance(Id)`, `getSourceContext`, `getSourceDeclarations` | Return `undefined` when there is nothing to report. |
@@ -47,7 +47,7 @@ Probes (rendered page + tests): every TOC link has exactly one target; which par
 
 Content `content/stress/blog/`: `post.mdx` and partials `AuthorBio.mdx` (own frontmatter, used at the top and bottom), `Related.mdx` (`export const related = […]`, rendered with `.map`), `Newsletter.md` (plain Markdown with `a < b` and `{braces}`).
 
-Probes: the two `AuthorBio` uses share heading IDs (SCF by design); the child reads its own frontmatter; the root reads `related` through a named import; `.md` partial compiled as MDX; a `components` entry with the same name as an imported partial; a per-document plugin value (`readingTime`) seen by a child through `vfileDataIntoScope`.
+Probes: the two `AuthorBio` uses share heading IDs (SCF by design); the child reads its own frontmatter; the root reads `related` through a named import; `.md` partial without `format` (Markdown since beta.27) and with `format: "mdx"`; a `components` entry with the same name as an imported partial; a per-document plugin value (`readingTime`) seen by a child through `vfileDataIntoScope`.
 
 ### `/stress/modules` — module resolution (MRF)
 
