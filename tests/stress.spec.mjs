@@ -3,7 +3,7 @@ import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.m
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
- * behavior of NMRC 3.1.0-beta.25; cards titled "Finding S…" document a break
+ * behavior of NMRC 3.1.0-beta.26; cards titled "Finding S…" document a break
  * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
  * finding can be closed.
  */
@@ -17,6 +17,7 @@ const CARDS = {
     "modules-server-component",
     "modules-hook-component",
     "modules-not-a-namespace",
+    "modules-missing-default-registry",
     "modules-subpath-registry-only",
     "modules-subpath-fallback",
     "modules-missing-binding",
@@ -33,6 +34,8 @@ const CARDS = {
     "errors-export-vs-scope-in-root",
     "errors-yaml-in-partial",
     "errors-yaml-in-root",
+    "errors-article-path",
+    "errors-article-path-markdown",
     "errors-missing-component",
     "errors-on-error-control",
   ],

@@ -2,7 +2,7 @@
 
 Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
 
-Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested), and on 3.1.0-beta.24 with @mdx-js/mdx 3.2.0 (production builds, standalone output and `next dev`; no finding changed, and S16 still stops `next dev`; beta.22 and beta.23 were not tested), and on 3.1.0-beta.25 (production builds and standalone output, not `next dev`; no finding changed; `disableNativeImportFallback` is now `disableNativeImports` and `debug` is now `debugNativeImports` and `printCompiledSource`; the old names are ignored at runtime without a warning, only TypeScript reports them). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested), and on 3.1.0-beta.24 with @mdx-js/mdx 3.2.0 (production builds, standalone output and `next dev`; no finding changed, and S16 still stops `next dev`; beta.22 and beta.23 were not tested), and on 3.1.0-beta.25 (production builds and standalone output, not `next dev`; no finding changed; `disableNativeImportFallback` is now `disableNativeImports` and `debug` is now `debugNativeImports` and `printCompiledSource`; the old names are ignored at runtime without a warning, only TypeScript reports them), and on 3.1.0-beta.26 (production builds and standalone output, not `next dev`; no finding changed; new: the path of the article in error messages, hints in `modules` errors, see "What works well", and N7). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
 
 Legend:
 
@@ -264,6 +264,8 @@ N1, N2 and N3 are expected behavior; no change (beta.21).
   - The plugin also hides a misspelled component name. Its `test` option limits it to chosen components.
 - **N6** (decided, no change). Option names that were renamed or removed during the 3.1.0 betas, such as `disableNativeImportFallback` (now `disableNativeImports` in beta.25), are ignored at runtime without an error or a warning; only TypeScript reports them.
   - **Decision (beta.25).** NMRC needs no error or warning for the old names: the betas are new and nobody depends on them.
+- **N7** (beta.26, open). With `source: { value, path }` and no `mdxOptions.format`, a path that ends in `.md` makes the article Markdown: `{1 + 1}` stays literal, without an error (card `errors-article-path-markdown`). beta.25 did the same, but the beta.26 README recommends `path` ("Show the file name in the error") and does not mention the extension. `format: "mdx"` keeps the article MDX. A `.md` partial in `sources` is MDX by default (S4), so the two differ.
+  - **Proposal (NMRC docs).** Say in that section that a `.md` path selects Markdown unless `format: "mdx"` is set.
 
 ## What works well
 
@@ -274,8 +276,11 @@ N1, N2 and N3 are expected behavior; no change (beta.21).
 - A Client Component through `modules` renders and hydrates.
 - An async Server Component through `modules` renders.
 - Compile errors in partials name the file, show a code frame and give the line in the file, also with frontmatter.
+- With `source: { value, path }`, errors in the article name its file too (beta.26, card `errors-article-path`). An absolute path is shortened: relative to the project folder, or `.../blog/article.mdx` outside it.
 - `onError` receives compile errors.
 - Registry mistakes have precise messages: a missing binding, a subpath, a component without its namespace, and `disableNativeImports` without a registry.
+  Since beta.26, a component without its namespace and a missing default export also say how to register the module (cards `modules-not-a-namespace` and `modules-missing-default-registry`).
+- A `VFile` passed as `source` can be used again (beta.26). Up to beta.25, the compiled code replaced its value, so a second `evaluate()` failed with `Could not parse expression with acorn`. Checked with a script in Node.js, not in a route.
 
 ## Documentation issues (from the audit)
 

@@ -42,6 +42,26 @@ export default async function Page() {
     ).map(attempt),
   );
   const exportVsScopeContent = await content("exportVsScopeInPartial");
+  // beta.26: the path of the article is in the message; an absolute path is shortened.
+  const paths = await Promise.all(
+    [
+      "data/article.mdx",
+      `${process.cwd()}/data/article.mdx`,
+      "/srv/private/blog/article.mdx",
+    ].map(async (path) => {
+      const { error } = await evaluate({ source: { value: "<Tip>\nUse the CLI.\n", path } });
+      return error?.message.split("\n")[0] ?? "no error";
+    }),
+  );
+  const { error: yamlWithPath } = await evaluate({
+    source: { value: CASES.yamlInRoot.source, path: "data/article.mdx" },
+    options: CASES.yamlInRoot.options,
+  });
+  const markdownPath = await evaluate({ source: { value: "No format: {1 + 1}", path: "data/article.md" } });
+  const markdownPathAsMdx = await evaluate({
+    source: { value: "Format mdx: {1 + 1}", path: "data/article.md" },
+    options: { mdxOptions: { format: "mdx" } },
+  });
   const suggestions = await Promise.all(
     [
       ["./partials/callout.mdx"],
@@ -161,6 +181,37 @@ export default async function Page() {
           ]}
         >
           <pre data-testid="probe">{yamlRoot}</pre>
+        </Check>
+        <Check
+          id="errors-article-path"
+          title="New in beta.26 · The path of the article is in the message"
+          tests="source is { value, path }. A relative path is shown as it is; an absolute path is shortened: relative to the project folder, or the last folder and the file outside it, because the browser can receive the message. A frontmatter error names the file too."
+          setup={<code>{'source: { value, path: "data/article.mdx" } · path: process.cwd() + "/data/article.mdx" · path: "/srv/private/blog/article.mdx"'}</code>}
+          expected={[
+            "Relative: [next-mdx-remote-client] error compiling MDX in data/article.mdx:",
+            "In the project: [next-mdx-remote-client] error compiling MDX in data/article.mdx:",
+            "Outside: [next-mdx-remote-client] error compiling MDX in .../blog/article.mdx:",
+            "Frontmatter: [next-mdx-remote-client] error parsing the frontmatter in data/article.mdx:",
+          ]}
+        >
+          <pre data-testid="probe">
+            {[
+              `Relative: ${paths[0]}`,
+              `In the project: ${paths[1]}`,
+              `Outside: ${paths[2]}`,
+              `Frontmatter: ${yamlWithPath?.message.split("\n")[0]}`,
+            ].join("\n")}
+          </pre>
+        </Check>
+        <Check
+          id="errors-article-path-markdown"
+          title="N7 · A path that ends in .md makes the article Markdown"
+          tests="Without mdxOptions.format, the extension of the path decides the format: the expression in a .md article stays literal, without an error. format: 'mdx' keeps it MDX. (A .md partial in sources is MDX by default, see S4.)"
+          setup={<code>{'source: { value, path: "data/article.md" } · with and without mdxOptions.format: "mdx"'}</code>}
+          expected={["No format: {1 + 1}", "Format mdx: 2"]}
+        >
+          <Outcome result={markdownPath} />
+          <Outcome result={markdownPathAsMdx} />
         </Check>
         <Check
           id="errors-missing-component"

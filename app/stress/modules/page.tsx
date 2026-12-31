@@ -46,6 +46,13 @@ Default: <Badge>default badge</Badge> · named: <Pill>named pill</Pill>`,
     options: { modules: { "@/components/plain": stats.Plain }, disableNativeImports: true },
   });
 
+  const missingDefaultRegistry = await evaluate({
+    source: `import Plain from "@/components/plain";
+
+<Plain />`,
+    options: { modules: { "@/components/plain": { Plain: stats.Plain } }, disableNativeImports: true },
+  });
+
   const subpathRegistryOnly = await evaluate({
     source: `import { format } from "date-fns";
 import { de } from "date-fns/locale";
@@ -143,11 +150,20 @@ Native: <StaticBadge>native badge</StaticBadge>`,
         <Check
           id="modules-not-a-namespace"
           title="A component registered without its namespace"
-          tests="A common mistake: modules maps the specifier to the component function instead of { Plain }. The error names the specifier; it does not suggest wrapping the value."
+          tests="A common mistake: modules maps the specifier to the component function instead of { Plain }. The error names the specifier and, since beta.26, says how to register the module."
           setup={<code>{'modules: { "@/components/plain": Plain }'}</code>}
-          expected={['[module resolution in mdx] Expected a preloaded namespace for "@/components/plain"']}
+          expected={['[module resolution in mdx] Expected a preloaded namespace for "@/components/plain". Import it with "import * as X", or register { default: X }.']}
         >
           <Outcome result={notANamespace} />
+        </Check>
+        <Check
+          id="modules-missing-default-registry"
+          title="A missing default export in the registry"
+          tests="The registry has the named export only; the document uses a default import. Since beta.26 the error says how to register a default export."
+          setup={<code>{'modules: { "@/components/plain": { Plain } } · import Plain from "@/components/plain"'}</code>}
+          expected={['[module resolution in mdx] "default" is not registered for module "@/components/plain". If you imported it with "import X", use "import * as X", or register { default: X }.']}
+        >
+          <Outcome result={missingDefaultRegistry} />
         </Check>
         <Check
           id="modules-subpath-registry-only"
