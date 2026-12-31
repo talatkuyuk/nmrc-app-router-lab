@@ -262,6 +262,8 @@ N1, N2 and N3 are expected behavior; no change (beta.21).
 - **N5.** A component that the MDX uses but nothing imports or provides (`<PricingTable plan="pro" />`) fails at render time: ``Expected component `PricingTable` to be defined: you likely forgot to import, pass, or provide it.`` This is normal `@mdx-js/mdx` behavior. `/stress/errors/missing-component` answers 500 and `onError` does not render; `next dev` shows the message, production redacts it.
   - With `recma-mdx-escape-missing-components` 1.2.8, the same MDX renders (`/stress/errors/missing-component-escaped`, beta.24, production and `next dev` with both bundlers): the missing component gets the default value `() => null`, so only the `Pricing` heading remains.
   - The plugin also hides a misspelled component name. Its `test` option limits it to chosen components.
+- **N6** (decided, no change). Option names that were renamed or removed during the 3.1.0 betas, such as `disableNativeImportFallback` (now `disableNativeImports` in beta.25), are ignored at runtime without an error or a warning; only TypeScript reports them.
+  - **Decision (beta.25).** NMRC needs no error or warning for the old names: the betas are new and nobody depends on them.
 
 ## What works well
 
