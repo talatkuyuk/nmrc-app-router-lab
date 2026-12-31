@@ -21,7 +21,7 @@ export default async function Page() {
 
 <Counter start={2} />`,
     components,
-    options: { modules: { "@/components/counter": counter }, disableNativeImportFallback: true },
+    options: { modules: { "@/components/counter": counter }, disableNativeImports: true },
   });
 
   const serverComponent = await evaluate({
@@ -29,21 +29,21 @@ export default async function Page() {
 
 Repository: <Stats repo="acme/cli" />`,
     components,
-    options: { modules: { "@/components/stats": stats }, disableNativeImportFallback: true },
+    options: { modules: { "@/components/stats": stats }, disableNativeImports: true },
   });
 
   const hookComponent = await evaluate({
     source: `import Badge, { Pill } from "@/components/badge";
 
 Default: <Badge>default badge</Badge> · named: <Pill>named pill</Pill>`,
-    options: { modules: { "@/components/badge": badge }, disableNativeImportFallback: true },
+    options: { modules: { "@/components/badge": badge }, disableNativeImports: true },
   });
 
   const notANamespace = await evaluate({
     source: `import { Plain } from "@/components/plain";
 
 <Plain />`,
-    options: { modules: { "@/components/plain": stats.Plain }, disableNativeImportFallback: true },
+    options: { modules: { "@/components/plain": stats.Plain }, disableNativeImports: true },
   });
 
   const subpathRegistryOnly = await evaluate({
@@ -51,7 +51,7 @@ Default: <Badge>default badge</Badge> · named: <Pill>named pill</Pill>`,
 import { de } from "date-fns/locale";
 
 {format(new Date(2026, 0, 15), "PPP", { locale: de })}`,
-    options: { modules: { "date-fns": { format } }, disableNativeImportFallback: true },
+    options: { modules: { "date-fns": { format } }, disableNativeImports: true },
   });
 
   const subpathWithFallback = await evaluate({
@@ -66,7 +66,7 @@ German: {format(new Date(2026, 0, 15), "PPP", { locale: de })}`,
     source: `import { format, formatDistance } from "date-fns";
 
 {${DATE}}`,
-    options: { modules: { "date-fns": { format } }, disableNativeImportFallback: true },
+    options: { modules: { "date-fns": { format } }, disableNativeImports: true },
   });
 
   const misspelledNative = await evaluate({
@@ -153,7 +153,7 @@ Native: <StaticBadge>native badge</StaticBadge>`,
           id="modules-subpath-registry-only"
           title="A package subpath is a separate key"
           tests="Only date-fns is registered. date-fns/locale is another specifier, so with the fallback disabled it is an error."
-          setup={<code>{'modules: { "date-fns": { format } } · import { de } from "date-fns/locale" · disableNativeImportFallback: true'}</code>}
+          setup={<code>{'modules: { "date-fns": { format } } · import { de } from "date-fns/locale" · disableNativeImports: true'}</code>}
           expected={['[module resolution in mdx] Module "date-fns/locale" is not registered']}
         >
           <Outcome result={subpathRegistryOnly} />

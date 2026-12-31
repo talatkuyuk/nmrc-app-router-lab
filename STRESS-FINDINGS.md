@@ -2,7 +2,7 @@
 
 Plan: `STRESS-TEST-PLAN.md`. Routes: `/stress/*`. Tests: `tests/stress.spec.mjs` (they assert the observed behavior, so fixing a finding makes its test fail).
 
-Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested), and on 3.1.0-beta.24 with @mdx-js/mdx 3.2.0 (production builds, standalone output and `next dev`; no finding changed, and S16 still stops `next dev`; beta.22 and beta.23 were not tested). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
+Environment: next-mdx-remote-client 3.1.0-beta.17 (published), re-run on 3.1.0-beta.18 (only S2 changed, see there), on 3.1.0-beta.19 (S8, S9 and S12 fixed) and on 3.1.0-beta.21 with unified-mdx-expression-values 1.3.0 (a decision for every finding, see "Decision (beta.21)" in each; beta.20 was not tested), and on 3.1.0-beta.24 with @mdx-js/mdx 3.2.0 (production builds, standalone output and `next dev`; no finding changed, and S16 still stops `next dev`; beta.22 and beta.23 were not tested), and on 3.1.0-beta.25 (production builds and standalone output, not `next dev`; no finding changed; `disableNativeImportFallback` is now `disableNativeImports` and `debug` is now `debugNativeImports` and `printCompiledSource`; the old names are ignored at runtime without a warning, only TypeScript reports them). Before any test changed, beta.21 failed only the S7 card; S4 and N4 kept passing because the S4 default did not change and the N4 card checked the start of the message. recma-mdx-import-react 1.2.8, recma-mdx-share-react 1.0.1 (1.0.0 for S15), react-icons 5.7.0, Next.js 16.5.3, React 19.3.1, Node.js 24.22.3, production builds and `next dev` with Turbopack and Webpack, standalone output. NMRC was not modified.
 
 Legend:
 
@@ -32,7 +32,7 @@ Severity is for a typical site:
 | S4 | changed (beta.21) | `/stress/blog` | A `.md` partial is MDX by default; with `mdxOptions.format: "detect"` it is Markdown and an HTML comment works. |
 | S11 | solved (existing API), documented | `/stress/listing` | Instance names restart in every `evaluate()` (`summary-summary` twice); the article's name in the slug prefix makes all IDs unique. |
 | S5 | by design, documented | `/stress/blog` | A partial sees the article's plugin data (`readingTime`), not its own. |
-| S6 | documented | `/stress/modules` | An unregistered subpath loads natively without a signal; `debug: { nativeImports: true }` shows it. |
+| S6 | documented | `/stress/modules` | An unregistered subpath loads natively without a signal; `debugNativeImports: true` shows it. |
 | S7 | fixed (beta.21) | `/stress/modules` | A misspelled or missing binding from a native module is an error (`has no export named "gret"`, `has no default export`). |
 | S1 | documented | `/stress/guide` | Headings with an expression lose it in the slug and the TOC; `withExpressionValues` is the documented fix (not applied here). |
 
@@ -68,7 +68,7 @@ Severity is for a typical site:
   - The unchanged `IdBadge` (`import { useId } from "react"`) renders as a named import without a registry, as a default import with `modules: {}`, in a partial (SCF), and in two instances of a partial (SICF, each with its own `useId()` value).
   - `/stress/native-hooks-shared` renders the same MDX as `/stress/native-hooks`. Only `recmaPlugins: [recmaMdxShareReact]` and the copy `share/badges.mjs` (needed because of S14) differ: the page answers 200 with `Native with a hook: id badge`. Verified on beta.24 in production and `next dev` with both bundlers.
   - Limits: Server Components have no `useState`, `useEffect` or `createContext` (the plugin names a missing hook in its error; `createContext` is `undefined` since 1.0.1); Node.js cannot load `.jsx`/`.tsx`; Node.js loads a module once, so the first import decides its React (S14). In 1.0.0 the throwing replacements broke feature checks in libraries (S15).
-- **Proposal (NMRC docs).** Done in NMRC: README "Passing components to MDX" and "Components and hooks" in `docs/module-resolution.md`. beta.18 adds `debug: { nativeImports: true }`, which prints each import that is not in `modules` or `sources` before Node.js loads it; observed in the server log: `[next-mdx-remote-client] native import: "file:///…/share/badges.mjs" is not in "modules" or "sources", so Node.js loads it`.
+- **Proposal (NMRC docs).** Done in NMRC: README "Passing components to MDX" and "Components and hooks" in `docs/module-resolution.md`. beta.18 adds `debug: { nativeImports: true }` (`debugNativeImports: true` since beta.25), which prints each import that is not in `modules` or `sources` before Node.js loads it; observed in the server log: `[next-mdx-remote-client] native import: "file:///…/share/badges.mjs" is not in "modules" or "sources", so Node.js loads it`.
 - **Workaround.** Register the component module under the URL that NMRC resolves the import to, not the text after `from`: a relative import is resolved against `baseUrl` first.
 
   ```ts
@@ -76,7 +76,7 @@ Severity is for a typical site:
   const modules = { [new URL("./badges.mjs", baseUrl).href]: badges };
   ```
 
-  With the key `"./badges.mjs"` the import misses the registry and silently uses the native fallback. `disableNativeImportFallback: true` shows the key that NMRC looks for. (An earlier version of this file gave `modules: { "./badges.mjs": badges }`, which is wrong.)
+  With the key `"./badges.mjs"` the import misses the registry and silently uses the native fallback. `disableNativeImports: true` shows the key that NMRC looks for. (An earlier version of this file gave `modules: { "./badges.mjs": badges }`, which is wrong.)
 
 ### S14 — The first import of a native module decides its React (medium, recma-mdx-share-react)
 
@@ -218,10 +218,10 @@ Severity is for a typical site:
 - **Scenario.** `modules: { "date-fns": { format } }` with `import { de } from "date-fns/locale"`.
 - **Observed.**
   - With the default fallback, the subpath is loaded natively and works, with no signal that it bypassed the registry.
-  - With `disableNativeImportFallback`, the error is clear: `Module "date-fns/locale" is not registered`.
+  - With `disableNativeImports`, the error is clear: `Module "date-fns/locale" is not registered`.
 - **Impact.** It works in development and can fail in a standalone deployment where the package is not traced.
 - **Proposal (NMRC).** In development, warn once per specifier that is loaded natively while `modules` is supplied.
-- **Decision (beta.21).** No automatic warning. Documented, with a complete example of `debug: { nativeImports: true }` (README); `disableNativeImportFallback: true` turns native imports into errors. The cards are unchanged.
+- **Decision (beta.21).** No automatic warning. Documented, with a complete example of `debug: { nativeImports: true }` (README); `disableNativeImportFallback: true` turns native imports into errors. The cards are unchanged. Since beta.25 the options are `debugNativeImports: true` and `disableNativeImports: true`.
 
 ### S7 — Native bindings are not checked (low, fixed in beta.21)
 
@@ -273,7 +273,7 @@ N1, N2 and N3 are expected behavior; no change (beta.21).
 - An async Server Component through `modules` renders.
 - Compile errors in partials name the file, show a code frame and give the line in the file, also with frontmatter.
 - `onError` receives compile errors.
-- Registry mistakes have precise messages: a missing binding, a subpath, a component without its namespace, and `disableNativeImportFallback` without a registry.
+- Registry mistakes have precise messages: a missing binding, a subpath, a component without its namespace, and `disableNativeImports` without a registry.
 
 ## Documentation issues (from the audit)
 
@@ -282,7 +282,7 @@ Status (beta.21): D1, D2 and D5 are fixed in the docs; D3 and D4 were fixed befo
 - **D1.** README shows `MDXRemoteProps<TScope>` and `MDXRemoteOptions<TScope>`, but both are non-generic in beta.17.
 - **D2.** README examples pass a string to the error component (`error="…"`); the `onError` component receives `{ error: Error }`.
 - **D3.** README says that `disableNativeImportFallback` without a registry falls back to standard MDX; the code returns `The "disableNativeImportFallback" option requires the "modules" or "sources" option.`
-- **D4.** `debug.compiledSource` exists in the types but is not documented.
+- **D4.** `debug.compiledSource` exists in the types but is not documented. Since beta.25 it is `printCompiledSource`, also only in the types.
 - **D5.** Missing from the public docs:
   - the rule that `disableImports` and `disableExports` apply to the root document only;
   - the rules for SICF instance name collisions;

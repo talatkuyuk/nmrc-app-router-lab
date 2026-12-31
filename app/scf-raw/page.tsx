@@ -36,7 +36,7 @@ export default async function Page() {
     options: {
       sources,
       modules: { "date-fns": { format } },
-      disableNativeImportFallback: true,
+      disableNativeImports: true,
       parseFrontmatter: true,
       scope: {
         author: "Alice",

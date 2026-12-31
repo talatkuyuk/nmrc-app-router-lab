@@ -3,7 +3,7 @@ import { test, expect, visit, javaScriptEnabled, expectCard } from "./fixtures.m
 
 /**
  * Stress routes (STRESS-TEST-PLAN.md). Expected values are the observed
- * behavior of NMRC 3.1.0-beta.24; cards titled "Finding S…" document a break
+ * behavior of NMRC 3.1.0-beta.25; cards titled "Finding S…" document a break
  * (STRESS-FINDINGS.md), so a fixed NMRC makes these tests fail and the
  * finding can be closed.
  */

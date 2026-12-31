@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function Page() {
   return (
     <>
-      <p className="kicker">Next.js 16 · App Router · NMRC 3.1.0-beta.24</p>
+      <p className="kicker">Next.js 16 · App Router · NMRC 3.1.0-beta.25</p>
       <h1>MDX module resolution and import</h1>
       <p>
         Four independent ways to render the tutorial article in one

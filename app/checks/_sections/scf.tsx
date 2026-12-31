@@ -272,7 +272,7 @@ import Evaluated from "./Evaluated.mdx";
             sources: {
               "https://example.com/content/Raw.mdx": probeSource,
             },
-            disableNativeImportFallback: true,
+            disableNativeImports: true,
             mdxOptions: {
               baseUrl: "https://example.com/content/mixed.mdx",
               remarkPlugins: [remarkGfm],

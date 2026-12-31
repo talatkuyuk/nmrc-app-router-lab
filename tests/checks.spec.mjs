@@ -20,7 +20,7 @@ const GROUPS = {
       '[module resolution in mdx] Module "date-fns" is not registered',
     ],
     "guard-fallback": [
-      '[module resolution in mdx] The "disableNativeImportFallback" option requires the "modules" or "sources" option.',
+      '[module resolution in mdx] The "disableNativeImports" option requires the "modules" or "sources" option.',
     ],
   },
   scf: {

@@ -75,8 +75,8 @@ export const MODES = {
   "mrf-off": {
     title: "MRF, native fallback disabled",
     description:
-      "disableNativeImportFallback: true; only registered specifiers resolve.",
-    options: { modules: registry, disableNativeImportFallback: true },
+      "disableNativeImports: true; only registered specifiers resolve.",
+    options: { modules: registry, disableNativeImports: true },
   },
   scf: {
     title: "SCF without MRF",
@@ -92,7 +92,7 @@ export const MODES = {
   "scf-mrf-off": {
     title: "SCF with MRF, native fallback disabled",
     description: "Nested raw sources may import only registered specifiers.",
-    options: { sources: {}, modules: registry, disableNativeImportFallback: true },
+    options: { sources: {}, modules: registry, disableNativeImports: true },
   },
   sicf: {
     title: "SICF without MRF",
@@ -116,7 +116,7 @@ export const MODES = {
       sources: {},
       sourcesCompilation: "compile-per-occurrence",
       modules: registry,
-      disableNativeImportFallback: true,
+      disableNativeImports: true,
     },
   },
 } satisfies Record<string, Mode>;

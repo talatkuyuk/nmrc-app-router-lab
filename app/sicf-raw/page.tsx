@@ -37,7 +37,7 @@ export default async function Page() {
       sources,
       sourcesCompilation: "compile-per-occurrence",
       modules: { "date-fns": { format } },
-      disableNativeImportFallback: true,
+      disableNativeImports: true,
       parseFrontmatter: true,
       scope: {
         author: "Alice",

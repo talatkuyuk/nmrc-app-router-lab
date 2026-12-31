@@ -17,7 +17,7 @@ export default async function Page() {
   });
   const registered = await evaluate({
     source: `import { FaGithub } from "react-icons/fa";\n\nRegistered: <FaGithub title="GitHub" />`,
-    options: { modules: { "react-icons/fa": { FaGithub } }, disableNativeImportFallback: true },
+    options: { modules: { "react-icons/fa": { FaGithub } }, disableNativeImports: true },
   });
 
   return (

@@ -27,7 +27,7 @@ export function calculate(n) { return n * 2; }
 Dynamic: {dates.${DATE}}`,
     options: {
       modules: { "date-fns": { format } },
-      disableNativeImportFallback: true,
+      disableNativeImports: true,
     },
   });
 
@@ -37,13 +37,13 @@ Dynamic: {dates.${DATE}}`,
 {${DATE}}`,
     options: {
       modules: {},
-      disableNativeImportFallback: true,
+      disableNativeImports: true,
     },
   });
 
   const guard = await evaluate({
     source: "Unreachable",
-    options: { disableNativeImportFallback: true },
+    options: { disableNativeImports: true },
   });
 
   return (
@@ -76,7 +76,7 @@ Result: {calculate(5)}`}
             modules: {
               "https://example.com/content/partials/Exports.mdx": exported.mod,
             },
-            disableNativeImportFallback: true,
+            disableNativeImports: true,
             mdxOptions: {
               baseUrl: "https://example.com/content/articles/exports.mdx",
             },
@@ -100,7 +100,7 @@ Import: {formatDate(42)}`}
             modules: {
               "example-format": { format: (n: number) => `value ${n}` },
             },
-            disableNativeImportFallback: true,
+            disableNativeImports: true,
             scope: { format: "scope format" },
           }}
         />
@@ -109,7 +109,7 @@ Import: {formatDate(42)}`}
         id="dynamic-mrf"
         title="Dynamic import() reads the registry"
         tests="A top-level await import() is served from the registry in registry-only mode."
-        setup={<code>{'export const dates = await import("date-fns") · disableNativeImportFallback: true'}</code>}
+        setup={<code>{'export const dates = await import("date-fns") · disableNativeImports: true'}</code>}
         expected={["Dynamic: January 15th, 2026"]}
       >
         <Outcome result={dynamicImport} />
@@ -118,7 +118,7 @@ Import: {formatDate(42)}`}
         id="missing-registration"
         title="Missing registration fails in registry-only mode"
         tests="With the fallback disabled, an unregistered package import is an error instead of a native import."
-        setup={<code>{"modules: {} · disableNativeImportFallback: true"}</code>}
+        setup={<code>{"modules: {} · disableNativeImports: true"}</code>}
         expected={['[module resolution in mdx] Module "date-fns" is not registered']}
       >
         <Outcome result={missing} />
@@ -126,10 +126,10 @@ Import: {formatDate(42)}`}
       <Check
         id="guard-fallback"
         title="Disabling the native fallback needs a registry"
-        tests="disableNativeImportFallback without modules or sources is a configuration error: there is nothing to resolve imports from."
-        setup={<code>{"{ disableNativeImportFallback: true }"}</code>}
+        tests="disableNativeImports without modules or sources is a configuration error: there is nothing to resolve imports from."
+        setup={<code>{"{ disableNativeImports: true }"}</code>}
         expected={[
-          '[module resolution in mdx] The "disableNativeImportFallback" option requires the "modules" or "sources" option.',
+          '[module resolution in mdx] The "disableNativeImports" option requires the "modules" or "sources" option.',
         ]}
       >
         <Outcome result={guard} />

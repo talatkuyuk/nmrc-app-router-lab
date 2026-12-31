@@ -1,6 +1,6 @@
 # nmrc-app-router-lab
 
-Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.24`.
+Independent integration consumer for `next-mdx-remote-client@3.1.0-beta.25`.
 
 Uses Next.js and `@next/mdx` 16.5.3, React 19.3.1, TypeScript 6.0.3 and Playwright 1.66.1. React and TypeScript are pinned; the other direct dependencies use caret ranges, and the committed `package-lock.json` fixes the installed versions. No NMRC source checkout, links or overrides are required. Trusted local MDX only; Node.js runtime, localhost.
 
@@ -48,7 +48,7 @@ Beta.17 removes the `enable*` flags of `evaluate()`. Supplying a registry, even 
 | SICF | `sources` + `sourcesCompilation: "compile-per-occurrence"` | Raw MDX strings that NMRC compiles once per static occurrence, each with a source instance (`getSourceInstance`, `getSourceInstanceId`) |
 | CAST | `sources` + `operateInComposedAst` / `operateOnlyInComposedAst` | Wrapped plugins run on the composed tree; without `sources` they run on the document itself |
 
-`disableNativeImportFallback: true` (formerly `nativeModuleImportFallback: false`) turns an import missing from `modules` and `sources` into an error; it requires one of them. `sourcesCompilation` requires `sources` and must be one of the two values.
+`disableNativeImports: true` (`disableNativeImportFallback` before beta.25) turns an import missing from `modules` and `sources` into an error; it requires one of them. `sourcesCompilation` requires `sources` and must be one of the two values.
 
 ## Routes
 
@@ -68,7 +68,7 @@ Route names start with the composition feature they exercise: `mrf-` for the mod
 
 The first method uses `content/precompiled/`, the others use `content/runtime/`. The runtime methods share byte-identical source files. All methods use the tutorial's same logical URL keys, independent of filesystem paths. Options are inline at each call site. There is no component wrapper, prop forwarding in the raw/evaluated approaches, or registry reconstruction of an evaluated namespace.
 
-Both `Introduction.mdx` partials also import `format` from the `date-fns` package and render a fixed date (`Published on January 15th, 2026.`), so every method resolves a package import inside a nested child, not only MDX imports. The precompiled partial is bundled by `@next/mdx`; the runtime methods register only `{ format }` under the exact `"date-fns"` specifier with `disableNativeImportFallback: true`, so a missing registration fails instead of silently using Node's native import.
+Both `Introduction.mdx` partials also import `format` from the `date-fns` package and render a fixed date (`Published on January 15th, 2026.`), so every method resolves a package import inside a nested child, not only MDX imports. The precompiled partial is bundled by `@next/mdx`; the runtime methods register only `{ format }` under the exact `"date-fns"` specifier with `disableNativeImports: true`, so a missing registration fails instead of silently using Node's native import.
 
 All six routes call `evaluate()` so the page can read the TOC from `result.scope` (`vfileDataIntoScope: "toc"`), and use `rehype-flexible-slug` (also in `next.config.mjs` for `@next/mdx`). Its `prefix` comes from `lib/document-prefix.ts`. On the SCF routes, `getPrefix` uses `getSourceId` and adds the raw source name (`note-…`, `disclaimer-…`). On the SICF routes, `getZonePrefix` uses `getSourceInstanceId` and adds the source instance (`note-…`, `note-1-…`). Without a composition feature IDs are unprefixed. The shared `<Toc />` component (`components/toc.tsx`, titled *Table of Contents*) numbers each entry from the plugin's `numbering`, dropping the skipped h1 position (`1.`, `2.`, `2.1.`). `tests/toc.spec.mjs` also counts how many article elements carry each linked ID:
 
@@ -88,7 +88,7 @@ The `/checks` route shows one card per check: what it tests, its setup, the expe
 | Group | Cards |
 | --- | --- |
 | Baseline (no registry) | provider binding, component override |
-| MRF | named exports, import alias vs scope, dynamic `import()` from the registry, missing registration in registry-only mode, `disableNativeImportFallback` without a registry |
+| MRF | named exports, import alias vs scope, dynamic `import()` from the registry, missing registration in registry-only mode, `disableNativeImports` without a registry |
 | SCF | inherited scope/frontmatter/VFile metadata, bare key (`"shared-note"`), native fallback with SCF alone, dynamic `import()` reusing a prepared source, dynamically-only reached source, circular dependency, same key in both registries, `sourcesCompilation` without `sources`, mixed precompiled/raw/evaluated registry |
 | SICF | unknown `sourcesCompilation` value, composition without MRF, instances in ordinary plugins without CAST, dynamic-only raw import, `import()` of a private instance key, module-only import (no instance), inline and `.map()` JSX (no instance), nested `instance.parent` |
 | CAST | `operateOnlyInComposedAst` across documents, `operateInComposedAst` in both phases vs only composed, composed HAST IDs, `operateOnlyInComposedAst` without `sources` (runs on the document) |
@@ -132,7 +132,7 @@ The browser report under the article lists every reference, its targets, what it
 
 ## Native module import fallback
 
-`/native-fallback` runs one `evaluate()` per probe, so a failing import never hides another result. It covers eight modes: MRF; SCF and SICF, each without MRF, with MRF, and with MRF and `disableNativeImportFallback: true`; and MRF with the fallback disabled. Each mode imports four targets, statically and with `import()`, from the root document and from a nested raw source:
+`/native-fallback` runs one `evaluate()` per probe, so a failing import never hides another result. It covers eight modes: MRF; SCF and SICF, each without MRF, with MRF, and with MRF and `disableNativeImports: true`; and MRF with the fallback disabled. Each mode imports four targets, statically and with `import()`, from the root document and from a nested raw source:
 
 - the Node.js built-in `node:path`
 - the npm package `date-fns`
@@ -159,4 +159,4 @@ The existing root `scripts/browser.mjs` and `scripts/sync-fixtures.mjs` assume t
 
 ## Verification status
 
-Against the published `next-mdx-remote-client@3.1.0-beta.24` and `unified-mdx-expression-values@1.3.0` with Node 24.22.3: strict package and app typechecks, production builds and all 275 Playwright tests that run (1 skipped by design) pass with both Turbopack and Webpack. The 24 `/native-fallback` tests and the 8 `stress-standalone` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.
+Against the published `next-mdx-remote-client@3.1.0-beta.25` and `unified-mdx-expression-values@1.3.0` with Node 24.22.3: strict package and app typechecks, production builds and all 275 Playwright tests that run (1 skipped by design) pass with both Turbopack and Webpack. The 24 `/native-fallback` tests and the 8 `stress-standalone` tests also pass against isolated standalone output with both bundlers, with and without `NMRC_TRACE_NATIVE=1`. Record Turbopack and Webpack results separately on each upgrade. Do not suppress errors or change dependency pins to obtain a green result.

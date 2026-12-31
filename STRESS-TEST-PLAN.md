@@ -11,6 +11,8 @@ Scope rules:
 
 ## 1. Audit summary (beta.17, App Router surface)
 
+Option names are those of beta.17. In beta.25, `disableNativeImportFallback` became `disableNativeImports` and `debug.compiledSource` became `printCompiledSource`.
+
 | Area | API | Notes relevant to the stress test |
 | --- | --- | --- |
 | Rendering | `evaluate`, `MDXRemote` (`onError`) | `evaluate` returns `error` for compile and run failures. Render-time errors (missing component, throwing component) are not reported and reach `error.tsx`. `prepare()` runs outside `try`: invalid YAML frontmatter rejects `evaluate` and bypasses `onError`. |
